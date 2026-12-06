@@ -1,6 +1,6 @@
 export const PROTOCOL_VERSION = 1;
 
-export type CommandName = 'hello' | 'play' | 'pause' | 'seek' | 'setVolume' | 'setMuted' | 'getState' | 'load';
+export type CommandName = 'hello' | 'play' | 'pause' | 'seek' | 'setVolume' | 'setMuted' | 'setPlaybackRate' | 'getState' | 'load';
 export type EventName =
   | 'ready'
   | 'play'
@@ -9,6 +9,7 @@ export type EventName =
   | 'timeupdate'
   | 'durationchange'
   | 'volumechange'
+  | 'ratechange'
   | 'trackchange'
   | 'nexttrack'
   | 'previoustrack'
@@ -37,6 +38,8 @@ export interface PlayerState {
   ended: boolean;
   volume: number;
   muted: boolean;
+  /** Playback speed multiplier (1 = normal). Absent in responses from older hosts. */
+  playbackRate?: number;
 }
 
 export interface EventMap {
@@ -47,6 +50,8 @@ export interface EventMap {
   timeupdate: { currentTime: number; duration: number };
   durationchange: { duration: number };
   volumechange: { volume: number; muted: boolean };
+  /** The person or the embedding page changed the playback speed. */
+  ratechange: { playbackRate: number };
   /** The player page finished switching to a new track. */
   trackchange: TrackInfo;
   /** The person pressed next or previous on the lock screen or a headset. */

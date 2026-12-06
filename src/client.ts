@@ -134,6 +134,11 @@ export class Player {
     return this.setMuted(!state.muted);
   }
 
+  /** Playback speed multiplier (1 = normal). Throws a clean error when the player has no rate support. */
+  setPlaybackRate(rate: number): Promise<void> {
+    return this.command('setPlaybackRate', rate).then(() => undefined);
+  }
+
   getState(): Promise<PlayerState> {
     return this.command('getState');
   }
