@@ -101,7 +101,10 @@ export function instrument(player: AnalyticsPlayer, options: AnalyticsOptions): 
           report({ name: 'progress', target: target(), currentTime, duration, percent: mark });
         }
       }
-      if (percent >= 100 && !listened) {
+      // Seeking straight to (or past) the end is a skip, not a listen — the
+      // 'ended' event is the only authority for a completed listen reached
+      // this way. Only a listen already credited before the seek counts.
+      if (percent >= 100 && !listened && !fired.has(-1)) {
         listened = true;
         report({ name: 'listen', target: target(), currentTime, duration, percent: 100 });
       }
@@ -112,6 +115,13 @@ export function instrument(player: AnalyticsPlayer, options: AnalyticsOptions): 
   const wrapSeek = player.seek.bind(player);
   player.seek = (seconds: number): Promise<void> => {
     report({ name: 'seek', target: target(), currentTime: seconds, duration });
+    // A seek past a milestone cancels it — that chunk was skipped, not listened
+    // to. A seek to (or past) the end suppresses the timeupdate credit path so
+    // a skipped-in listen is never reported; 'ended' remains the authority for
+    // plays that reach the end however they got there.
+    const seekPercent = duration > 0 ? Math.round((seconds / duration) * 100) : 0;
+    for (const mark of QUARTERS) if (mark < seekPercent) fired.add(mark);
+    if (seekPercent >= 100 && !listened) fired.add(-1);
     return wrapSeek(seconds);
   };
   const wrapLoad = player.load?.bind(player);

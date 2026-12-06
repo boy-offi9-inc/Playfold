@@ -139,6 +139,7 @@ export function createQueue(player: QueuePlayer, tracks: TrackInfo[], options: Q
     previous,
     jump,
     add(...more: TrackInfo[]) {
+      if (destroyed) return;
       for (const track of more) items.push({ ...track });
     },
     on(event: 'change' | 'error', listener: never): () => void {
