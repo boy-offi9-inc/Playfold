@@ -129,6 +129,29 @@ describe('instrument', () => {
       'listen@100',
     ]);
   });
+  it('a seek straight to the end does not credit a listen — only ended does', () => {
+    const player = fakePlayer();
+    instrument(player, { handler, target: 'skip' });
+    player.emit('durationchange', { duration: 100 });
+    player.emit('play', { currentTime: 0, duration: 100, paused: false, ended: false, volume: 1, muted: false });
+    void player.seek(100);
+    player.emit('timeupdate', timeupdate(100, 100));
+    expect(events.filter((e) => e.name === 'listen')).toEqual([]);
+    player.emit('ended', { currentTime: 100, duration: 100, paused: true, ended: true, volume: 1, muted: false });
+    expect(events.filter((e) => e.name === 'listen')).toHaveLength(1);
+  });
+
+  it('a seek past a milestone marks it skipped instead of firing it later', () => {
+    const player = fakePlayer();
+    instrument(player, { handler, target: 'skip2' });
+    player.emit('durationchange', { duration: 100 });
+    player.emit('play', { currentTime: 0, duration: 100, paused: false, ended: false, volume: 1, muted: false });
+    void player.seek(90);
+    player.emit('timeupdate', timeupdate(96, 100));
+    // crossed 25/50/75 in one jump — reported at the seek position, not as listened milestones
+    expect(events.filter((e) => e.name === 'progress').map((e) => e.percent)).toEqual([]);
+    expect(events.filter((e) => e.name === 'listen')).toHaveLength(0);
+  });
 });
 
 afterEach(() => {

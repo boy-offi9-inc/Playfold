@@ -224,3 +224,12 @@ describe('createQueue', () => {
     await expect(queue.next()).rejects.toThrow(/destroyed/);
   });
 });
+
+describe('queue destroy guard', () => {
+  it('ignores add() after destroy', () => {
+    const q = createQueue(fakePlayer().player, tracks);
+    q.destroy();
+    q.add({ src: 'https://example.com/x.mp3' });
+    expect(q.items).toHaveLength(3);
+  });
+});
