@@ -9,6 +9,8 @@ export interface HostAdapter {
   setVolume(volume: number): void;
   /** Optional: the `setMuted` command answers a clean error without it. */
   setMuted?(muted: boolean): void;
+  /** Optional: the `setPlaybackRate` command answers a clean error without it. */
+  setPlaybackRate?(rate: number): void;
   getState(): PlayerState;
   /** Call `emit` when playback changes. Return a function that stops listening. */
   subscribe?(emit: (name: EventName, data?: unknown) => void): () => void;
@@ -52,6 +54,7 @@ export function mediaAdapter(el: HTMLMediaElement): HostAdapter {
     ended: el.ended,
     volume: el.volume,
     muted: el.muted,
+    playbackRate: el.playbackRate,
   });
 
   return {
@@ -65,6 +68,9 @@ export function mediaAdapter(el: HTMLMediaElement): HostAdapter {
     },
     setMuted: (muted) => {
       el.muted = muted;
+    },
+    setPlaybackRate: (rate) => {
+      el.playbackRate = rate;
     },
     getState: state,
     subscribe(emit) {
@@ -85,6 +91,7 @@ export function mediaAdapter(el: HTMLMediaElement): HostAdapter {
         }),
         listen('durationchange', () => emit('durationchange', { duration: state().duration })),
         listen('volumechange', () => emit('volumechange', { volume: el.volume, muted: el.muted })),
+        listen('ratechange', () => emit('ratechange', { playbackRate: el.playbackRate })),
         listen('error', () => emit('error', { message: el.error?.message || 'Media error' })),
       ];
       return () => stops.forEach((stop) => stop());
@@ -141,6 +148,13 @@ export function connectHost(media: HTMLMediaElement | HostAdapter, options: Host
           if (!adapter.setMuted) throw new Error('this player does not support mute');
           if (command.value !== 0 && command.value !== 1) throw new RangeError('setMuted expects 0 or 1');
           adapter.setMuted(command.value === 1);
+          break;
+        }
+        case 'setPlaybackRate': {
+          if (!adapter.setPlaybackRate) throw new Error('this player does not support playback rate');
+          const rate = Number(command.value);
+          if (!Number.isFinite(rate) || rate <= 0 || rate > 16) throw new RangeError('setPlaybackRate expects a number between 0 (exclusive) and 16');
+          adapter.setPlaybackRate(rate);
           break;
         }
         case 'getState':

@@ -170,6 +170,7 @@ connectHost(adapter);
 | `player.ready` | Promise that resolves when the player page announces `ready`. |
 | `player.play()` `pause()` `seek(seconds)` `setVolume(0..1)` `getState()` | Commands. Each resolves with the current `PlayerState` and rejects on timeout or invalid input. |
 | `player.setMuted(muted)` `mute()` `unmute()` `toggleMute()` | Mute without touching the volume level. `toggleMute` flips from the last known state and rejects if the player page has no mute support. |
+| `player.setPlaybackRate(rate)` | Playback speed multiplier (1 = normal). The host accepts (0, 16] and answers a clean error when the player has no rate support. |
 | `player.load(track)` | Switch the player page to another track without reloading the iframe. See [Playlists and queues](#playlists-and-queues). |
 | `createQueue(player, tracks, options?)` | A small play queue on top of `load()`. |
 | `player.on(event, fn)` | Subscribe and get back an unsubscribe function. `once` and `off` are also available. |
@@ -183,11 +184,12 @@ connectHost(adapter);
 | `timeupdate` | `{ currentTime, duration }` |
 | `durationchange` | `{ duration }` |
 | `volumechange` | `{ volume, muted }` |
+| `ratechange` | `{ playbackRate }` |
 | `trackchange` | `TrackInfo`, after the player page switched track |
 | `nexttrack`, `previoustrack` | none: the person pressed next or previous on the lock screen or a headset |
 | `error` | `{ message }`, also emitted if the page never announces `ready` |
 
-`PlayerState` is `{ currentTime, duration, paused, ended, volume, muted }`.
+`PlayerState` is `{ currentTime, duration, paused, ended, volume, muted, playbackRate? }` — `playbackRate` is absent in responses from older hosts (1.7.0+ hosts always send it).
 
 ### Options
 
@@ -225,7 +227,7 @@ playfold speaks a small versioned `postMessage` protocol, so any page that imple
 { "playfold": 1, "kind": "event", "name": "timeupdate", "data": { "currentTime": 30, "duration": 180 } }
 ```
 
-Commands: `hello`, `play`, `pause`, `seek`, `setVolume`, `setMuted`, `getState`, `load`. A page that does not support a command (say `setMuted` or `load`) answers with `"ok": false`, so adding one did not need a new protocol version. `load` carries a track in a `payload` field:
+Commands: `hello`, `play`, `pause`, `seek`, `setVolume`, `setMuted`, `setPlaybackRate`, `getState`, `load`. A page that does not support a command (say `setMuted` or `load`) answers with `"ok": false`, so adding one did not need a new protocol version. `load` carries a track in a `payload` field:
 
 ```jsonc
 { "playfold": 1, "kind": "command", "id": "43", "name": "load",
