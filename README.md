@@ -58,7 +58,7 @@ npm install @boy-offi9-inc/playfold
 Or load the script-tag build (pin the version in production):
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@boy-offi9-inc/playfold@1.9.0/dist/playfold.global.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@boy-offi9-inc/playfold@1.10.0/dist/playfold.global.js"></script>
 ```
 
 The script exposes a global `Playfold` object (`createPlayer`, `configure`, `scan`, `createQueue`, `connectHost`, `version`) and mounts `[data-playfold]` elements on page load.
@@ -76,7 +76,7 @@ The script exposes a global `Playfold` object (`createPlayer`, `configure`, `sca
   <a href="https://player.example.com/embed/track/42">Listen</a>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@boy-offi9-inc/playfold@1.9.0/dist/playfold.global.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@boy-offi9-inc/playfold@1.10.0/dist/playfold.global.js"></script>
 ```
 
 With JavaScript, the element's content is replaced by the player. Without it, the link stays as a fallback.
@@ -185,6 +185,7 @@ connectHost(adapter);
 | `durationchange` | `{ duration }` |
 | `volumechange` | `{ volume, muted }` |
 | `ratechange` | `{ playbackRate }` |
+| `seeked` | `{ currentTime }` — 1.10.0+ hosts only |
 | `trackchange` | `TrackInfo`, after the player page switched track |
 | `nexttrack`, `previoustrack` | none: the person pressed next or previous on the lock screen or a headset |
 | `error` | `{ message }`, also emitted if the page never announces `ready` |
@@ -375,7 +376,7 @@ mountPlayer('#app', {
 For a page without a bundler, load the script and call `PlayfoldUI.mountPlayer(...)`:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/@boy-offi9-inc/playfold@1.9.0/dist/playfold-ui.global.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@boy-offi9-inc/playfold@1.10.0/dist/playfold-ui.global.js"></script>
 ```
 
  `examples/player.html` is a complete player page that reads `?src=&title=&theme=` from its URL. It only accepts media from its own origin until you add your media host to `MEDIA_ORIGINS`.

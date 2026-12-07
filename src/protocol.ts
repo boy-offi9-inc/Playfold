@@ -8,6 +8,7 @@ export type EventName =
   | 'ended'
   | 'timeupdate'
   | 'durationchange'
+  | 'seeked'
   | 'volumechange'
   | 'ratechange'
   | 'trackchange'
@@ -48,6 +49,8 @@ export interface EventMap {
   pause: PlayerState;
   ended: PlayerState;
   timeupdate: { currentTime: number; duration: number };
+  /** The player page finished seeking (scrubber, Home/End keys). 1.10.0+ hosts only. */
+  seeked?: { currentTime: number };
   durationchange: { duration: number };
   volumechange: { volume: number; muted: boolean };
   /** The person or the embedding page changed the playback speed. */

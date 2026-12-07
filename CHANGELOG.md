@@ -5,6 +5,28 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.10.0] - 2026-12-07
+
+### Fixed
+
+- **Successful responses with a missing state resolve instead of rejecting** — a host whose
+  `getState()` returns null/undefined answered `ok: true` with no data, which the client
+  reported as "Playfold: command failed". The `ok` flag is now the authority; `data` stays
+  optional.
+- **Double instrumentation fails loudly** — calling `instrument()` twice on the same player
+  chained the seek wrappers (duplicate events, a stuck wrapper after a FIFO stop). It now
+  throws a clear "already instrumented" error; after `stop()`, re-instrumenting works.
+
+### Added
+
+- **`seeked` event** — the host forwards the media element's native `seeked` (optional in
+  `EventMap`; older hosts never send it). Analytics uses it to apply skip-suppression to
+  seeks made inside the player page (scrubber, Home/End keys), which previously were
+  invisible — only client-side `player.seek()` calls were seen.
+- **React `PlayfoldPlayerHandle` gains `setMuted`, `mute`, `unmute`, `toggleMute` and
+  `setPlaybackRate`** — the 1.6.0/1.7.0 client features, previously unreachable through
+  the React wrapper's ref.
+
 ## [1.9.0] - 2026-12-07
 
 ### Added

@@ -73,6 +73,11 @@ export const PlayfoldPlayer = forwardRef<PlayfoldPlayerHandle, PlayfoldPlayerPro
         pause: () => call((p) => p.pause()),
         seek: (seconds: number) => call((p) => p.seek(seconds)),
         setVolume: (volume: number) => call((p) => p.setVolume(volume)),
+        setMuted: (muted: boolean) => call((p) => p.setMuted(muted)),
+        mute: () => call((p) => p.mute()),
+        unmute: () => call((p) => p.unmute()),
+        toggleMute: () => call((p) => p.toggleMute()),
+        setPlaybackRate: (rate: number) => call((p) => p.setPlaybackRate(rate)),
         getState: () => call((p) => p.getState()),
         load: (track: TrackInfo) => call((p) => p.load(track)),
       };

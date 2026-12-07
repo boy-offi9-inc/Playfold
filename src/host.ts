@@ -90,6 +90,7 @@ export function mediaAdapter(el: HTMLMediaElement): HostAdapter {
           emit('timeupdate', { currentTime: el.currentTime || 0, duration: state().duration });
         }),
         listen('durationchange', () => emit('durationchange', { duration: state().duration })),
+        listen('seeked', () => emit('seeked', { currentTime: el.currentTime || 0 })),
         listen('volumechange', () => emit('volumechange', { volume: el.volume, muted: el.muted })),
         listen('ratechange', () => emit('ratechange', { playbackRate: el.playbackRate })),
         listen('error', () => emit('error', { message: el.error?.message || 'Media error' })),

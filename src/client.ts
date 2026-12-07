@@ -7,7 +7,7 @@ type AnyListener = (data: never) => void;
 
 interface Inflight {
   id?: string;
-  resolve(state: PlayerState): void;
+  resolve(state?: PlayerState): void;
   reject(error: Error): void;
   timer: ReturnType<typeof setTimeout>;
 }
@@ -175,7 +175,7 @@ export class Player {
       for (const entry of this.inflight) {
         if (entry.id !== message.id) continue;
         this.settle(entry);
-        if (message.ok && message.data) entry.resolve(message.data);
+        if (message.ok) entry.resolve(message.data);
         else entry.reject(new Error(message.error ?? `Playfold: command failed`));
         return;
       }
@@ -229,7 +229,7 @@ export class Player {
     if (this.destroyed) return Promise.reject(new Error('Playfold: player was destroyed'));
     return new Promise<PlayerState>((resolve, reject) => {
       const entry: Inflight = {
-        resolve,
+        resolve: (state) => resolve(state as PlayerState),
         reject,
         timer: setTimeout(() => {
           this.inflight.delete(entry);
