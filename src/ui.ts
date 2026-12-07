@@ -14,6 +14,8 @@ export interface PlayerLabels {
   pause: string;
   mute: string;
   unmute: string;
+  /** Aria label for the playback-speed button, for example "Playback speed". */
+  speed: string;
   seek: string;
   fullscreen: string;
   exitFullscreen: string;
@@ -100,6 +102,7 @@ const DEFAULT_LABELS: PlayerLabels = {
   pause: 'Pause',
   mute: 'Mute',
   unmute: 'Unmute',
+  speed: 'Playback speed',
   seek: 'Seek',
   fullscreen: 'Full screen',
   exitFullscreen: 'Exit full screen',
@@ -125,6 +128,7 @@ export const playerCss = `
 .pf-screen+.pf-head,.pf-screen+.pf-controls{margin-top:0}
 .pf-root button.pf-btn{all:unset;box-sizing:border-box;flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;color:var(--pf-fg);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .pf-root button.pf-btn:hover{background:color-mix(in srgb,var(--pf-fg) 12%,transparent)}
+.pf-root button.pf-speed{width:auto;min-width:44px;padding:0 10px;border-radius:18px;font-size:13px;font-weight:600;font-family:inherit}
 .pf-root button.pf-play{width:44px;height:44px;background:var(--pf-accent);color:var(--pf-on-accent)}
 .pf-root button.pf-play:hover{background:var(--pf-accent);filter:brightness(1.08)}
 .pf-root button.pf-btn:focus-visible,.pf-root input.pf-seek:focus-visible{outline:2px solid var(--pf-accent-ui);outline-offset:2px}
@@ -374,7 +378,10 @@ export function mountPlayer(target: HTMLElement | string, options: PlayerUIOptio
   length.dataset.end = '';
   const mute = el('button', 'pf-btn');
   mute.type = 'button';
-  controls.append(play, current, seek, length, mute);
+  const speed = el('button', 'pf-btn pf-speed');
+  speed.type = 'button';
+  speed.setAttribute('aria-label', labels.speed);
+  controls.append(play, current, seek, length, mute, speed);
 
   let fullscreen: HTMLButtonElement | undefined;
   const nativeFullscreen = isVideo && typeof (media as FullscreenMedia).webkitEnterFullscreen === 'function';
@@ -455,6 +462,21 @@ export function mountPlayer(target: HTMLElement | string, options: PlayerUIOptio
     setIcon(mute, silent ? 'muted' : 'volume');
     mute.setAttribute('aria-label', silent ? labels.unmute : labels.mute);
   };
+
+  // Playback speed: a text button showing the current rate. Click cycles through common
+  // presets and back to normal. The host's setPlaybackRate command and this button share
+  // the same media element, so both paths stay in sync through the ratechange event.
+  const SPEEDS = [1, 1.25, 1.5, 2];
+  const syncSpeed = (): void => {
+    speed.textContent = `${media.playbackRate}\u00d7`;
+    speed.setAttribute('aria-label', `${labels.speed}: ${media.playbackRate}`);
+  };
+  on(speed, 'click', () => {
+    const at = SPEEDS.indexOf(media.playbackRate);
+    media.playbackRate = SPEEDS[(at + 1) % SPEEDS.length];
+    if (media.playbackRate === 1 && at === SPEEDS.length - 1) media.playbackRate = SPEEDS[0];
+  });
+  on(media, 'ratechange', syncSpeed);
 
   // Some in-app browsers and WebViews offer no full screen at all. There the player fills the page instead.
   let pseudo = false;
@@ -673,6 +695,7 @@ export function mountPlayer(target: HTMLElement | string, options: PlayerUIOptio
 
   syncPlay();
   syncMute();
+  syncSpeed();
   syncFullscreen();
   sync();
   container.appendChild(root);

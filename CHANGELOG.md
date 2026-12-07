@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.9.0] - 2026-12-07
+
+### Added
+
+- **Playback-speed button in the default UI** — a text button showing the current
+  rate (e.g. `1.5×`); clicking cycles 1× → 1.25× → 1.5× → 2× → back to 1×. It
+  follows the host's `setPlaybackRate` command in real time through the media
+  element's `ratechange` event, so both control paths stay in sync.
+- New `speed` label in `PlayerLabels` (default "Playback speed") for translation.
+
 ## [1.8.0] - 2026-12-07
 
 ### Fixed

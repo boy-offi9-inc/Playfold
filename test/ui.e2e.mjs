@@ -135,6 +135,22 @@ try {
   assert.equal((await page.evaluate(() => window.pf.getState())).muted, true);
   console.log('ok  mute button toggles and the client sees the muted state');
 
+  // 5b. playback speed button cycles presets, and the client sees the rate
+  await frame.locator('button[aria-label="Playback speed: 1"]').click();
+  await frame.locator('button[aria-label="Playback speed: 1.25"]').waitFor();
+  let rate = (await page.evaluate(() => window.pf.getState())).playbackRate;
+  assert.equal(rate, 1.25);
+  await frame.locator('button[aria-label="Playback speed: 1.25"]').click();
+  await frame.locator('button[aria-label="Playback speed: 1.5"]').waitFor();
+  await frame.locator('button[aria-label="Playback speed: 1.5"]').click();
+  await frame.locator('button[aria-label="Playback speed: 2"]').waitFor();
+  // the client can set the rate directly and the button follows
+  await page.evaluate(() => window.pf.setPlaybackRate(1));
+  await frame.locator('button[aria-label="Playback speed: 1"]').waitFor();
+  rate = (await page.evaluate(() => window.pf.getState())).playbackRate;
+  assert.equal(rate, 1);
+  console.log('ok  speed button cycles presets, client setPlaybackRate syncs it back');
+
   // 6. a missing file shows an alert
   const bad = await browser.newPage({ viewport: { width: 390, height: 200 } });
   await bad.goto(`${PLAYER_ORIGIN}/player?src=/missing.mp3`);
