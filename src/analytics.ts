@@ -49,9 +49,14 @@ const QUARTERS = [25, 50, 75] as const;
  * const stop = instrument(player, { handler: (e) => plausible.track(e.name, e) });
  * ```
  */
+const INSTRUMENTED = Symbol('playfold.instrumented');
+
 export function instrument(player: AnalyticsPlayer, options: AnalyticsOptions): () => void {
   if (!options || typeof options.handler !== 'function') {
     throw new TypeError('Playfold: instrument needs a handler function');
+  }
+  if ((player as unknown as Record<symbol, unknown>)[INSTRUMENTED]) {
+    throw new TypeError('Playfold: this player is already instrumented — stop() the first instrument() before calling again');
   }
   const milestones = options.milestones !== false;
   let duration = 0;
@@ -110,9 +115,21 @@ export function instrument(player: AnalyticsPlayer, options: AnalyticsOptions): 
       }
     }),
     player.on('trackchange', () => reset()),
+    // Seeks made inside the player page (scrubber, Home/End keys) never pass through
+    // player.seek(), so the wrapper cannot see them. The host forwards the media
+    // element's native 'seeked' event — apply the same skip logic to it.
+    player.on('seeked', (data) => {
+      if (!data) return;
+      const { currentTime } = data;
+      if (!(duration > 0)) return;
+      const percent = Math.round((currentTime / duration) * 100);
+      for (const mark of QUARTERS) if (mark < percent) fired.add(mark);
+      if (percent >= 100 && !listened) fired.add(-1);
+    }),
   ];
 
   const wrapSeek = player.seek.bind(player);
+  (player as unknown as Record<symbol, unknown>)[INSTRUMENTED] = true;
   player.seek = (seconds: number): Promise<void> => {
     report({ name: 'seek', target: target(), currentTime: seconds, duration });
     // A seek past a milestone cancels it — that chunk was skipped, not listened
@@ -137,6 +154,7 @@ export function instrument(player: AnalyticsPlayer, options: AnalyticsOptions): 
     stops.forEach((stop) => stop());
     player.seek = wrapSeek;
     if (wrapLoad) player.load = wrapLoad;
+    delete (player as unknown as Record<symbol, unknown>)[INSTRUMENTED];
     duration = 0;
     reset();
   };
