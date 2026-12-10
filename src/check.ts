@@ -142,6 +142,25 @@ export function analyze(parsed: ParsedMeta): Finding[] {
   return out;
 }
 
+const PRIVATE_HOST = /^(localhost$|127\.|10\.|192\.168\.|169\.254\.|0\.|\[::1\]$|\[fc|fd|\[fe80)/i;
+
+/**
+ * A crawler-checker is a server-side fetch of URLs a scanned page chose, so
+ * internal-range hosts must be refused: an attacker page can otherwise point
+ * the checker at cloud-metadata endpoints, localhost services or the LAN.
+ */
+function publiclyFetchable(url: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+  const host = parsed.hostname.toLowerCase();
+  return !PRIVATE_HOST.test(host) && host !== '[::]' && !host.endsWith('.localhost') && !host.endsWith('.local');
+}
+
 async function probe(
   f: typeof fetch,
   url: string,
@@ -173,6 +192,9 @@ async function checkAssets(f: typeof fetch, parsed: ParsedMeta, timeoutMs: numbe
 
   const image = first(parsed, 'og:image');
   if (image && isAbsolute(image)) {
+    if (!publiclyFetchable(image)) {
+      add('error', `og:image points at an internal host (${new URL(image).host}); the checker refuses to fetch it.`);
+    } else {
     const r = await probe(f, image, timeoutMs);
     if ('error' in r) add('error', `og:image could not be fetched: ${r.error}`);
     else if (r.status >= 400) add('error', `og:image returned HTTP ${r.status}.`);
@@ -182,6 +204,7 @@ async function checkAssets(f: typeof fetch, parsed: ParsedMeta, timeoutMs: numbe
       const size = Number(r.headers.get('content-length'));
       if (size > 300 * 1024) add('warn', `og:image is ${Math.round(size / 1024)} KB. WhatsApp may drop images over about 300 KB.`);
     }
+    }
   }
 
   const files = [
@@ -190,6 +213,10 @@ async function checkAssets(f: typeof fetch, parsed: ParsedMeta, timeoutMs: numbe
   ] as const;
   for (const [label, url] of files) {
     if (!url || !isAbsolute(url)) continue;
+    if (!publiclyFetchable(url)) {
+      add('error', `${label} points at an internal host (${new URL(url).host}); the checker refuses to fetch it.`);
+      continue;
+    }
     const r = await probe(f, url, timeoutMs);
     if ('error' in r) add('error', `${label} could not be fetched: ${r.error}`);
     else if (r.status >= 400) add('error', `${label} returned HTTP ${r.status}.`);
@@ -209,6 +236,10 @@ async function checkAssets(f: typeof fetch, parsed: ParsedMeta, timeoutMs: numbe
     first(parsed, 'og:video:type') === 'text/html' ? first(parsed, 'og:video') : undefined,
   ].filter((v, i, all): v is string => !!v && isAbsolute(v) && all.indexOf(v) === i);
   for (const url of players) {
+    if (!publiclyFetchable(url)) {
+      add('error', `Player page points at an internal host (${new URL(url).host}); the checker refuses to fetch it.`);
+      continue;
+    }
     const r = await probe(f, url, timeoutMs);
     if ('error' in r) add('error', `Player page could not be fetched: ${r.error}`);
     else if (r.status >= 400) add('error', `Player page returned HTTP ${r.status}.`);

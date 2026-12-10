@@ -9,6 +9,8 @@ export type EventName =
   | 'timeupdate'
   | 'durationchange'
   | 'seeked'
+  | 'waiting'
+  | 'playing'
   | 'volumechange'
   | 'ratechange'
   | 'trackchange'
@@ -51,6 +53,10 @@ export interface EventMap {
   timeupdate: { currentTime: number; duration: number };
   /** The player page finished seeking (scrubber, Home/End keys). 1.10.0+ hosts only. */
   seeked?: { currentTime: number };
+  /** The player page ran out of buffered media and paused to refill. 1.11.0+ hosts only. */
+  waiting?: { currentTime: number };
+  /** Playback resumed after a stall (or started after one). 1.11.0+ hosts only. */
+  playing?: PlayerState;
   durationchange: { duration: number };
   volumechange: { volume: number; muted: boolean };
   /** The person or the embedding page changed the playback speed. */

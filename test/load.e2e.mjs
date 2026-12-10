@@ -32,6 +32,9 @@ function wav(seconds, rate = 8000) {
 }
 const long = wav(6);
 const short = wav(3);
+// A long enough track that playback is still running while we throttle its bytes.
+const stall = wav(60);
+let stallRequests = 0;
 
 // Chromium only allows seeking when the server honours Range requests.
 function ranged(req, res, body, type) {
@@ -57,6 +60,13 @@ const playerServer = http.createServer((req, res) => {
   if (url.pathname === '/long.wav') return ranged(req, res, long, 'audio/wav');
   if (url.pathname === '/short.wav') return ranged(req, res, short, 'audio/wav');
   if (url.pathname === '/slow.wav') return setTimeout(() => ranged(req, res, long, 'audio/wav'), 600);
+  if (url.pathname === '/stall.wav') {
+    // First request answers at once; every later range request lags 6s, so the element
+    // runs out of buffered audio and must stall while playing.
+    const n = stallRequests++;
+    if (n === 0) return ranged(req, res, stall, 'audio/wav');
+    return setTimeout(() => ranged(req, res, stall, 'audio/wav'), 6000);
+  }
   if (url.pathname === '/portrait.webm') return ranged(req, res, portrait, 'video/webm');
   if (url.pathname === '/player') {
     const allowLoad = url.searchParams.get('load') === '1';
@@ -250,11 +260,37 @@ try {
   assert.deepEqual(await page.evaluate(() => window.changes), [1, 0, 1, 0, 1, 2]);
   console.log('ok  the change event fired once per successful move');
 
-  // 8. destroy() clears the lock-screen buttons
+  // 8. buffering events cross the iframe: a stalled track fires waiting then playing on the client
+  await page.evaluate((o) => {
+    window.bufferEvents = [];
+    window.pf.on('waiting', (d) => window.bufferEvents.push(['waiting', d.currentTime]));
+    window.pf.on('playing', (s) => window.bufferEvents.push(['playing', s.paused === false]));
+    window.__stalled = new Promise((resolve) => {
+      const check = setInterval(() => {
+        const hit = window.bufferEvents.find(([name]) => name === 'waiting');
+        if (hit) { clearInterval(check); resolve(hit); }
+      }, 50);
+      setTimeout(() => { clearInterval(check); resolve(null); }, 12000);
+    });
+    return window.pf.load({ src: `${o}/stall.wav`, title: 'Stall', autoplay: true });
+  }, PLAYER_ORIGIN);
+  // Choke the network: every range request after the first lags 6s, so a seek deep into
+  // the 60s track runs out of buffered audio and the element must stall while playing.
+  await page.evaluate(() => window.pf.seek(50));
+  const stalled = await page.evaluate(() => window.__stalled);
+  assert.ok(stalled, 'the client saw a waiting event within 12s');
+  await page.waitForFunction(() => window.bufferEvents.some(([name]) => name === 'playing'), null, { timeout: 10000 });
+  const events = await page.evaluate(() => window.bufferEvents);
+  assert.ok(events.some(([name]) => name === 'waiting'), 'waiting arrived');
+  assert.ok(events.some(([name, flag]) => name === 'playing' && flag === true), 'playing arrived and playback resumed');
+  await page.evaluate(() => window.pf.pause());
+  console.log('ok  a stalled track reports waiting and playing on the client');
+
+  // 9. destroy() clears the lock-screen buttons
   await inner.evaluate(() => window.ui.destroy());
   assert.equal(await inner.evaluate(() => window.__handlers.nexttrack), null);
 
-  // 9. examples/queue.html: one page that is both the host and the player
+  // 10. examples/queue.html: one page that is both the host and the player
   const O = PLAYER_ORIGIN;
   const demo = await browser.newPage({ viewport: { width: 390, height: 900 } });
   await demo.goto(`${O}/queue`);

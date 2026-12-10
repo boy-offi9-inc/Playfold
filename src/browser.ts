@@ -5,7 +5,12 @@ import { VERSION } from './version';
 
 const api = { Player, createPlayer, configure, scan, createQueue, connectHost, version: VERSION };
 
-(globalThis as unknown as { Playfold: typeof api }).Playfold = api;
+(globalThis as unknown as { Playfold?: typeof api; __playfoldLoaded?: boolean }).__playfoldLoaded = true;
+Object.defineProperty(globalThis, 'Playfold', {
+  value: api,
+  writable: false,
+  configurable: true,
+});
 
 if (typeof document !== 'undefined') {
   const run = (): void => {

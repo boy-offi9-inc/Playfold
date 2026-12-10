@@ -143,6 +143,7 @@ export function createQueue(player: QueuePlayer, tracks: TrackInfo[], options: Q
       for (const track of more) items.push({ ...track });
     },
     on(event: 'change' | 'error', listener: never): () => void {
+      if (destroyed) return () => undefined;
       const set = listeners[event] as Set<unknown>;
       set.add(listener);
       return () => set.delete(listener);

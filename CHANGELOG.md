@@ -5,6 +5,40 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.11.0] - 2026-12-10
+
+### Added
+
+- **`waiting` and `playing` events** — the host forwards the media element's stall
+  cycle, so an embedding page can show its own buffering indicator: `waiting`
+  carries `{ currentTime }` when playback paused to refill its buffer, `playing`
+  carries a full `PlayerState` once playback resumes. Both are optional in
+  `EventMap` (older hosts never send them), like `seeked` in 1.10.0. The default
+  UI's own spinner was already wired to these element events; what was missing was
+  the wire — a client could not see buffering at all.
+- React `PlayfoldPlayer` gains `onSeeked`, `onWaiting` and `onPlaying` props.
+- Tests: host unit tests for the new wire events and a real-browser e2e that
+  throttles a track's range requests and asserts the client sees `waiting` then
+  `playing` (124 unit + 43 e2e assertions).
+
+### Fixed
+
+- **Package**: `exports` map now uses `./`-prefixed keys throughout. The previous
+  mixed map made Node reject every subpath import (`ERR_INVALID_PACKAGE_CONFIG`);
+  the published 1.10.0 tarball is affected. A packaging smoke test now guards this.
+- **Package**: `files` now includes `assets/` so README images resolve on npm.
+- **Security**: the link-meta handler no longer lets a request path choose the
+  fetch origin (backslash escape); `checkUrl` refuses to fetch `og:image`,
+  `og:video` or player URLs pointing at internal hosts (localhost, link-local,
+  private ranges) instead of probing them server-side.
+- **Security**: oEmbed iframe `width`/`height` fall back to defaults on
+  non-numeric track values (attribute-injection guard).
+- **Host**: `seek`/`setVolume`/`setPlaybackRate` commands reject non-number wire
+  values instead of coercing them (`Number(null) === 0`, `Number([3]) === 3`).
+- **Client**: `destroy()` settles `ready` and pending awaited commands instead of
+  leaving awaiters hung forever.
+- **Queue**: `destroy()` blocks later `add()`, moves and listener registration.
+
 ## [1.10.0] - 2026-12-07
 
 ### Fixed

@@ -33,6 +33,7 @@ export class Player {
   private readonly listeners = new Map<EventName, Set<AnyListener>>();
   private readonly inflight = new Set<Inflight>();
   private resolveReady!: () => void;
+  private rejectReady?: (error: Error) => void;
   private readyTimer?: ReturnType<typeof setTimeout>;
   private isReady = false;
   private destroyed = false;
@@ -44,8 +45,9 @@ export class Player {
     this.target = target;
     this.origin = url.origin;
     this.timeout = o.timeout;
-    this.ready = new Promise<void>((resolve) => {
+    this.ready = new Promise<void>((resolve, reject) => {
       this.resolveReady = resolve;
+      this.rejectReady = reject;
     });
 
     const iframe = target.ownerDocument.createElement('iframe');
@@ -157,6 +159,8 @@ export class Player {
     this.destroyed = true;
     window.removeEventListener('message', this.onMessage);
     clearTimeout(this.readyTimer);
+    // Settle `ready` so code awaiting it does not hang forever after teardown.
+    this.rejectReady?.(new Error('Playfold: player was destroyed'));
     for (const entry of [...this.inflight]) {
       this.settle(entry);
       entry.reject(new Error('Playfold: player was destroyed'));
@@ -237,8 +241,11 @@ export class Player {
         }, timeout),
       };
       this.inflight.add(entry);
-      if (waitForReady) this.ready.then(() => this.inflight.has(entry) && this.send(entry, name, value, payload));
-      else this.send(entry, name, value, payload);
+      if (waitForReady) {
+        this.ready
+          .then(() => this.inflight.has(entry) && this.send(entry, name, value, payload))
+          .catch(() => entry.reject(new Error('Playfold: player was destroyed')));
+      } else this.send(entry, name, value, payload);
     });
   }
 

@@ -13,6 +13,9 @@ export interface PlayfoldPlayerProps extends PlayerOptions {
   onPause?: (state: PlayerState) => void;
   onEnded?: (state: PlayerState) => void;
   onTimeUpdate?: (data: EventMap['timeupdate']) => void;
+  onSeeked?: (data: EventMap['seeked']) => void;
+  onWaiting?: (data: EventMap['waiting']) => void;
+  onPlaying?: (state: PlayerState) => void;
   onTrackChange?: (track: TrackInfo) => void;
   onError?: (data: EventMap['error']) => void;
 }
@@ -31,11 +34,11 @@ export const PlayfoldPlayer = forwardRef<PlayfoldPlayerHandle, PlayfoldPlayerPro
   props,
   ref,
 ) {
-  const { className, style, onReady, onPlay, onPause, onEnded, onTimeUpdate, onTrackChange, onError, ...options } = props;
+  const { className, style, onReady, onPlay, onPause, onEnded, onTimeUpdate, onSeeked, onWaiting, onPlaying, onTrackChange, onError, ...options } = props;
   const container = useRef<HTMLDivElement>(null);
   const playerRef = useRef<Player | null>(null);
-  const handlers = useRef({ onReady, onPlay, onPause, onEnded, onTimeUpdate, onTrackChange, onError });
-  handlers.current = { onReady, onPlay, onPause, onEnded, onTimeUpdate, onTrackChange, onError };
+  const handlers = useRef({ onReady, onPlay, onPause, onEnded, onTimeUpdate, onSeeked, onWaiting, onPlaying, onTrackChange, onError });
+  handlers.current = { onReady, onPlay, onPause, onEnded, onTimeUpdate, onSeeked, onWaiting, onPlaying, onTrackChange, onError };
 
   const key = JSON.stringify(options);
 
@@ -50,6 +53,9 @@ export const PlayfoldPlayer = forwardRef<PlayfoldPlayerHandle, PlayfoldPlayerPro
       player.on('pause', (s) => handlers.current.onPause?.(s)),
       player.on('ended', (s) => handlers.current.onEnded?.(s)),
       player.on('timeupdate', (d) => handlers.current.onTimeUpdate?.(d)),
+      player.on('seeked', (d) => handlers.current.onSeeked?.(d)),
+      player.on('waiting', (d) => handlers.current.onWaiting?.(d)),
+      player.on('playing', (s) => handlers.current.onPlaying?.(s as PlayerState)),
       player.on('trackchange', (t) => handlers.current.onTrackChange?.(t)),
       player.on('error', (d) => handlers.current.onError?.(d)),
     ];

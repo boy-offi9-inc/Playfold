@@ -1,6 +1,6 @@
 {
   "name": "@boy-offi9-inc/playfold",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "description": "Tiny, framework-agnostic SDK for embedding media players in an iframe and controlling them through a typed, promise-based API. Includes server-side link-preview helpers (Open Graph, Twitter, oEmbed) and a crawler checker.",
   "keywords": [
     "embed",
@@ -103,7 +103,7 @@
     },
     "./browser": "./dist/playfold.global.js",
     "./package.json": "./package.json",
-    "group": {
+    "./group": {
       "import": {
         "types": "./dist/group.d.ts",
         "default": "./dist/group.js"
@@ -113,7 +113,7 @@
         "default": "./dist/group.cjs"
       }
     },
-    "analytics": {
+    "./analytics": {
       "import": {
         "types": "./dist/analytics.d.ts",
         "default": "./dist/analytics.js"
@@ -127,6 +127,7 @@
   "files": [
     "dist",
     "examples",
+    "assets",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"

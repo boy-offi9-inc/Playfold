@@ -186,6 +186,8 @@ connectHost(adapter);
 | `volumechange` | `{ volume, muted }` |
 | `ratechange` | `{ playbackRate }` |
 | `seeked` | `{ currentTime }` — 1.10.0+ hosts only |
+| `waiting` | `{ currentTime }`, while the player stalls to refill its buffer — 1.11.0+ hosts only |
+| `playing` | `PlayerState`, when playback resumes after a stall — 1.11.0+ hosts only |
 | `trackchange` | `TrackInfo`, after the player page switched track |
 | `nexttrack`, `previoustrack` | none: the person pressed next or previous on the lock screen or a headset |
 | `error` | `{ message }`, also emitted if the page never announces `ready` |
@@ -235,7 +237,7 @@ Commands: `hello`, `play`, `pause`, `seek`, `setVolume`, `setMuted`, `setPlaybac
   "payload": { "src": "https://media.example.com/b.mp3", "title": "Next song", "autoplay": true } }
 ```
 
-A page that does not support `load` answers with `"ok": false`, so adding it did not need a new protocol version. Events: `ready`, `play`, `pause`, `ended`, `timeupdate`, `durationchange`, `volumechange`, `trackchange`, `nexttrack`, `previoustrack`, `error`. The client sends `hello` when the iframe loads and the page replies with a `ready` event. Failed responses carry `"ok": false` and an `"error"` string.
+A page that does not support `load` answers with `"ok": false`, so adding it did not need a new protocol version. Events: `ready`, `play`, `pause`, `ended`, `timeupdate`, `durationchange`, `seeked`, `waiting`, `playing`, `volumechange`, `trackchange`, `nexttrack`, `previoustrack`, `error`. The client sends `hello` when the iframe loads and the page replies with a `ready` event. Failed responses carry `"ok": false` and an `"error"` string.
 
 ## Security
 

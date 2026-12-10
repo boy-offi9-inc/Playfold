@@ -91,6 +91,8 @@ export function mediaAdapter(el: HTMLMediaElement): HostAdapter {
         }),
         listen('durationchange', () => emit('durationchange', { duration: state().duration })),
         listen('seeked', () => emit('seeked', { currentTime: el.currentTime || 0 })),
+        listen('waiting', () => emit('waiting', { currentTime: el.currentTime || 0 })),
+        listen('playing', () => emit('playing', state())),
         listen('volumechange', () => emit('volumechange', { volume: el.volume, muted: el.muted })),
         listen('ratechange', () => emit('ratechange', { playbackRate: el.playbackRate })),
         listen('error', () => emit('error', { message: el.error?.message || 'Media error' })),
@@ -123,6 +125,15 @@ export function connectHost(media: HTMLMediaElement | HostAdapter, options: Host
 
   async function handle(command: CommandMessage): Promise<void> {
     try {
+      // `value` arrives over the wire as arbitrary JSON even though the type
+      // says number: Number(null) === 0, Number('') === 0, Number([3]) === 3,
+      // so a garbage value would silently seek to 0 or mute the player.
+      const numeric = (label: string): number => {
+        if (typeof command.value !== 'number' || !Number.isFinite(command.value)) {
+          throw new TypeError(`${label} expects a finite number`);
+        }
+        return command.value;
+      };
       switch (command.name) {
         case 'hello':
           emit('ready', adapter.getState());
@@ -134,15 +145,15 @@ export function connectHost(media: HTMLMediaElement | HostAdapter, options: Host
           adapter.pause();
           break;
         case 'seek': {
-          const seconds = Number(command.value);
-          if (!Number.isFinite(seconds) || seconds < 0) throw new RangeError('seek expects a non-negative number of seconds');
+          const seconds = numeric('seek');
+          if (seconds < 0) throw new RangeError('seek expects a non-negative number of seconds');
           adapter.seek(seconds);
           break;
         }
         case 'setVolume': {
-          const volume = Number(command.value);
-          if (!Number.isFinite(volume)) throw new RangeError('setVolume expects a number between 0 and 1');
-          adapter.setVolume(Math.min(1, Math.max(0, volume)));
+          const volume = numeric('setVolume');
+          if (volume < 0 || volume > 1) throw new RangeError('setVolume expects a number between 0 and 1');
+          adapter.setVolume(volume);
           break;
         }
         case 'setMuted': {
@@ -153,8 +164,8 @@ export function connectHost(media: HTMLMediaElement | HostAdapter, options: Host
         }
         case 'setPlaybackRate': {
           if (!adapter.setPlaybackRate) throw new Error('this player does not support playback rate');
-          const rate = Number(command.value);
-          if (!Number.isFinite(rate) || rate <= 0 || rate > 16) throw new RangeError('setPlaybackRate expects a number between 0 (exclusive) and 16');
+          const rate = numeric('setPlaybackRate');
+          if (rate <= 0 || rate > 16) throw new RangeError('setPlaybackRate expects a number between 0 (exclusive) and 16');
           adapter.setPlaybackRate(rate);
           break;
         }

@@ -289,8 +289,12 @@ export function buildOEmbed(
   if (track.playerUrl) {
     const player = absolute(track.playerUrl, 'playerUrl');
     const clamp = (value: number, max?: number): number => (max && max > 0 ? Math.min(value, Math.floor(max)) : value);
-    const width = clamp(track.width ?? 480, request.maxwidth);
-    const height = clamp(track.height ?? (track.video ? 270 : 152), request.maxheight);
+    // Width/height end up interpolated into the iframe HTML, so a non-numeric
+    // value (attribute injection) falls back to the default instead.
+    const num = (value: unknown, fallback: number): number =>
+      typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback;
+    const width = clamp(num(track.width, 480), request.maxwidth);
+    const height = clamp(num(track.height, track.video ? 270 : 152), request.maxheight);
     out.type = 'rich';
     out.width = width;
     out.height = height;
@@ -456,7 +460,11 @@ export function createMetaHandler(options: MetaHandlerOptions) {
 
       const raw = req.originalUrl ?? req.url ?? '/';
       // Only a path may come from the request. Never let it choose the origin.
-      const requestUrl = new URL(raw.startsWith('/') && !raw.startsWith('//') ? raw : '/', origin);
+      // A backslash is a path separator per the WHATWG URL spec but not per RFC 3986,
+      // so "/\evil.com/x" would resolve to a foreign host — refuse any raw path with one.
+      const safe = raw.startsWith('/') && !raw.startsWith('//') && !raw.includes('\\') ? raw : '/';
+      const requestUrl = new URL(safe, origin);
+      if (requestUrl.origin !== origin) return reply(res, 400, 'text/plain; charset=utf-8', 'Bad request');
 
       if (oembedPath !== false && requestUrl.pathname === oembedPath) {
         const wanted = requestUrl.searchParams.get('url') ?? '';
