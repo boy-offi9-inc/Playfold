@@ -60,8 +60,15 @@ export function parseMeta(html: string): ParsedMeta {
   const head = end === -1 ? html : html.slice(0, end);
   const parsed: ParsedMeta = { meta: {}, links: [] };
 
-  const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(head);
-  if (title) parsed.title = decode(title[1]).trim();
+  // Find the title without regex backtracking: lazy `([\s\S]*?)<\/title>`
+  // is polynomial on adversarial input (many `<title` repetitions), so scan
+  // with an open-tag match + indexOf for the closing tag instead.
+  const titleOpen = /<title[^>]*>/i.exec(head);
+  if (titleOpen) {
+    const from = titleOpen.index + titleOpen[0].length;
+    const to = head.toLowerCase().indexOf('</title>', from);
+    if (to !== -1) parsed.title = decode(head.slice(from, to)).trim();
+  }
 
   const pattern = /<(meta|link)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
   let match: RegExpExecArray | null;
