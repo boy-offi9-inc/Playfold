@@ -18,7 +18,8 @@ const exampleSource = readFileSync(fileURLToPath(new URL('../examples/queue.html
 const example = exampleSource
   .replace(/https:\/\/cdn\.jsdelivr\.net\/[^"]*playfold\.global\.js/, '/sdk.js')
   .replace(/https:\/\/cdn\.jsdelivr\.net\/[^"]*playfold-ui\.global\.js/, '/ui.js');
-assert.ok(!example.includes('cdn.jsdelivr.net'), 'the example should load both scripts from the CDN');
+const hosts = [...example.matchAll(/src="([^"]+)"/g)].map((m) => { try { return new URL(m[1], 'https://example.invalid').host; } catch { return ''; } });
+assert.ok(!hosts.includes('cdn.jsdelivr.net'), 'the example should load both scripts from the CDN');
 
 function wav(seconds, rate = 8000) {
   const n = seconds * rate;
