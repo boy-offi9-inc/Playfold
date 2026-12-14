@@ -15,11 +15,17 @@ const { chromium } = await import('playwright');
 
 // The queue example loads Playfold from the CDN. Point it at the local build for the test.
 const exampleSource = readFileSync(fileURLToPath(new URL('../examples/queue.html', import.meta.url)), 'utf8');
-const example = exampleSource
-  .replace(/https:\/\/cdn\.jsdelivr\.net\/[^"]*playfold\.global\.js/, '/sdk.js')
-  .replace(/https:\/\/cdn\.jsdelivr\.net\/[^"]*playfold-ui\.global\.js/, '/ui.js');
-const hosts = [...example.matchAll(/src="([^"]+)"/g)].map((m) => { try { return new URL(m[1], 'https://example.invalid').host; } catch { return ''; } });
-assert.ok(!hosts.includes('cdn.jsdelivr.net'), 'the example should load both scripts from the CDN');
+const redirectToLocal = (src) => {
+  let url;
+  try { url = new URL(src); } catch { return null; }
+  if (url.host !== 'cdn.jsdelivr.net') return null;
+  if (url.pathname.endsWith('playfold.global.js')) return '/sdk.js';
+  if (url.pathname.endsWith('playfold-ui.global.js')) return '/ui.js';
+  return null;
+};
+const example = exampleSource.replace(/src="([^"]+)"/g, (full, src) => redirectToLocal(src) === null ? full : `src="${redirectToLocal(src)}"`);
+const remaining = [...example.matchAll(/src="([^"]+)"/g)].some((m) => { try { return new URL(m[1]).host === 'cdn.jsdelivr.net'; } catch { return false; } });
+assert.ok(!remaining, 'the example should load both scripts from the CDN');
 
 function wav(seconds, rate = 8000) {
   const n = seconds * rate;
