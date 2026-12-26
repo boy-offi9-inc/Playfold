@@ -151,12 +151,14 @@ export function analyze(parsed: ParsedMeta): Finding[] {
   return out;
 }
 
-const PRIVATE_HOST = /^(localhost$|127\.|10\.|192\.168\.|169\.254\.|0\.|\[::1\]$|\[fc|fd|\[fe80)/i;
+const PRIVATE_HOST = /^(localhost$|127\.|10\.|192\.168\.|169\.254\.|0\.|\[::1\]$|\[fc|fd|\[fe80|\[::ffff:)/i;
 
 /**
  * A crawler-checker is a server-side fetch of URLs a scanned page chose, so
  * internal-range hosts must be refused: an attacker page can otherwise point
  * the checker at cloud-metadata endpoints, localhost services or the LAN.
+ * IPv4-mapped IPv6 (`[::ffff:127.0.0.1]`) is the same machine in a different
+ * notation, and `.internal` / `*.nip.io` names resolve inside private networks.
  */
 function publiclyFetchable(url: string): boolean {
   let parsed: URL;
@@ -167,7 +169,85 @@ function publiclyFetchable(url: string): boolean {
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
   const host = parsed.hostname.toLowerCase();
-  return !PRIVATE_HOST.test(host) && host !== '[::]' && !host.endsWith('.localhost') && !host.endsWith('.local');
+  return (
+    !PRIVATE_HOST.test(host) &&
+    host !== '[::]' &&
+    !host.endsWith('.localhost') &&
+    !host.endsWith('.local') &&
+    !host.endsWith('.internal') &&
+    !host.endsWith('.nip.io')
+  );
+}
+
+const MAX_REDIRECTS = 5;
+
+/**
+ * A redirect target is chosen by the remote page, so every hop must pass the
+ * internal-host check again. `redirect: 'follow'` validates only the first
+ * URL — an attacker page can 302 its og:image straight at a metadata endpoint
+ * (or exploit DNS rebinding, which is the same TOCTOU shape). One loop, one
+ * check per hop.
+ */
+async function fetchChecked(
+  f: typeof fetch,
+  url: string,
+  timeoutMs: number,
+  init: RequestInit,
+): Promise<Response> {
+  let current = url;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (!publiclyFetchable(current)) {
+      throw new Error(`fetch refused: an internal host (${new URL(current).host})`);
+    }
+    const res = await f(current, { ...init, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get('location');
+      await res.body?.cancel().catch(() => undefined);
+      if (!location) throw new Error(`HTTP ${res.status} redirect with no Location header`);
+      let next: URL;
+      try {
+        next = new URL(location, current);
+      } catch {
+        throw new Error(`HTTP ${res.status} redirect to a malformed URL`);
+      }
+      if (next.protocol !== 'http:' && next.protocol !== 'https:') {
+        throw new Error(`redirect to a non-http(s) URL (${next.protocol})`);
+      }
+      current = next.href;
+      continue;
+    }
+    return res;
+  }
+  throw new Error(`more than ${MAX_REDIRECTS} redirects`);
+}
+
+const MAX_HTML_BYTES = 2 * 1024 * 1024;
+
+/** Cap the body read: a hostile page can otherwise stream unbounded data into the checker's memory. */
+async function readCapped(res: Response, maxBytes: number): Promise<string> {
+  const reader = res.body?.getReader?.();
+  // No streaming body (Response-like mocks, some runtimes): old behaviour, uncapped.
+  if (!reader) return res.text();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error(`response body exceeds ${maxBytes} bytes`);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const decoder = new TextDecoder();
+  let text = '';
+  for (const chunk of chunks) text += decoder.decode(chunk, { stream: true });
+  return text + decoder.decode();
 }
 
 async function probe(
@@ -176,7 +256,7 @@ async function probe(
   timeoutMs: number,
 ): Promise<{ status: number; headers: Headers } | { error: string }> {
   const attempt = async (init: RequestInit): Promise<{ status: number; headers: Headers }> => {
-    const res = await f(url, { ...init, redirect: 'follow', signal: AbortSignal.timeout(timeoutMs) });
+    const res = await fetchChecked(f, url, timeoutMs, init);
     await res.body?.cancel().catch(() => undefined);
     return { status: res.status, headers: res.headers };
   };
@@ -199,11 +279,15 @@ async function checkAssets(f: typeof fetch, parsed: ParsedMeta, timeoutMs: numbe
     out.push({ level, message });
   };
 
-  const image = first(parsed, 'og:image');
-  if (image && isAbsolute(image)) {
+  // Platforms often keep the last of several og:image tags, and a page can
+  // offer several — every value must pass the check, not just the first one.
+  const images = parsed.meta['og:image'] ?? [];
+  for (const image of images) {
+    if (!image || !isAbsolute(image)) continue;
     if (!publiclyFetchable(image)) {
       add('error', `og:image points at an internal host (${new URL(image).host}); the checker refuses to fetch it.`);
-    } else {
+      continue;
+    }
     const r = await probe(f, image, timeoutMs);
     if ('error' in r) add('error', `og:image could not be fetched: ${r.error}`);
     else if (r.status >= 400) add('error', `og:image returned HTTP ${r.status}.`);
@@ -212,7 +296,6 @@ async function checkAssets(f: typeof fetch, parsed: ParsedMeta, timeoutMs: numbe
       if (!type.startsWith('image/')) add('warn', `og:image content-type is "${type || 'missing'}", expected image/*.`);
       const size = Number(r.headers.get('content-length'));
       if (size > 300 * 1024) add('warn', `og:image is ${Math.round(size / 1024)} KB. WhatsApp may drop images over about 300 KB.`);
-    }
     }
   }
 
@@ -292,12 +375,10 @@ export async function checkUrl(url: string, options: CheckOptions = {}): Promise
 
   for (const crawler of CRAWLERS) {
     try {
-      const res = await f(url, {
+      const res = await fetchChecked(f, url, timeoutMs, {
         headers: { 'User-Agent': crawler.userAgent, Accept: 'text/html,application/xhtml+xml' },
-        redirect: 'follow',
-        signal: AbortSignal.timeout(timeoutMs),
       });
-      const parsed = parseMeta(await res.text());
+      const parsed = parseMeta(await readCapped(res, MAX_HTML_BYTES));
       const title = first(parsed, 'og:title') ?? parsed.title;
       crawlers.push({ name: crawler.name, status: res.status, title, hasImage: !!first(parsed, 'og:image') });
       if (res.status < 400) pages.push({ name: crawler.name, parsed });

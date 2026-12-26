@@ -91,7 +91,9 @@ export function instrument(player: AnalyticsPlayer, options: AnalyticsOptions): 
         listened = true;
         report({ name: 'listen', target: target(), currentTime: state.currentTime, duration: state.duration, percent: 100 });
       }
-      reset();
+      // No reset() here: a final timeupdate after `ended` (browsers emit one at
+      // end-of-media) would re-credit a second `listen` for the same play. The
+      // per-track state resets on trackchange / load instead.
     }),
     player.on('durationchange', ({ duration: next }) => {
       duration = next;

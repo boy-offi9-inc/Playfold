@@ -288,11 +288,17 @@ export function buildOEmbed(
   }
   if (track.playerUrl) {
     const player = absolute(track.playerUrl, 'playerUrl');
-    const clamp = (value: number, max?: number): number => (max && max > 0 ? Math.min(value, Math.floor(max)) : value);
     // Width/height end up interpolated into the iframe HTML, so a non-numeric
-    // value (attribute injection) falls back to the default instead.
+    // value (attribute injection) falls back to the default instead. A numeric
+    // one is clamped to a sane band: 1e300 or 0.5 must not reach the markup.
     const num = (value: unknown, fallback: number): number =>
       typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback;
+    const clamp = (value: number, max?: number): number => {
+      let out = Math.max(1, Math.min(Math.round(value), 10000));
+      // A sub-1 maxwidth (0.5) must not floor to 0 — hold the 1px floor instead.
+      if (max && max > 0) out = Math.min(out, Math.max(1, Math.floor(max)));
+      return out;
+    };
     const width = clamp(num(track.width, 480), request.maxwidth);
     const height = clamp(num(track.height, track.video ? 270 : 152), request.maxheight);
     out.type = 'rich';

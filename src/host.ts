@@ -107,16 +107,22 @@ export function connectHost(media: HTMLMediaElement | HostAdapter, options: Host
   const adapter = isMediaElement(media) ? mediaAdapter(media) : media;
   const parent = options.parent ?? window.parent;
   const allowed = options.allowedOrigins ?? '*';
-  const targets = allowed === '*' ? ['*'] : allowed;
+  // The type says string[] | '*', but a runtime string (the natural typo) would
+  // otherwise be iterated character by character: one postMessage per char, each
+  // with a one-character targetOrigin — the host goes silent with no error.
+  const targets = allowed === '*' ? ['*'] : Array.isArray(allowed) ? allowed : [allowed];
 
-  const post = (message: EventMessage | ResponseMessage): void => {
+  const post = (message: EventMessage | ResponseMessage): boolean => {
+    let delivered = false;
     for (const target of targets) {
       try {
         parent.postMessage(message, target);
+        delivered = true;
       } catch {
         /* a target that cannot be reached is skipped */
       }
     }
+    return delivered;
   };
 
   const emit = (name: EventName, data?: unknown): void => {
@@ -181,10 +187,30 @@ export function connectHost(media: HTMLMediaElement | HostAdapter, options: Host
         default:
           throw new Error(`unknown command "${String(command.name)}"`);
       }
-      post({ playfold: PROTOCOL_VERSION, kind: 'response', id: command.id, ok: true, data: adapter.getState() });
+      // `id` arrives over the wire unvalidated; never echo a non-string into the
+      // response, and never let a non-cloneable state kill the response: a
+      // postMessage that throws is swallowed and the parent would hang until
+      // its command timeout. Answer an error instead so the caller learns.
+      const safeId = typeof command.id === 'string' ? command.id : String(command.id);
+      const ok = post({ playfold: PROTOCOL_VERSION, kind: 'response', id: safeId, ok: true, data: adapter.getState() });
+      if (!ok) {
+        post({
+          playfold: PROTOCOL_VERSION,
+          kind: 'response',
+          id: safeId,
+          ok: false,
+          error: 'the command succeeded but its state could not be serialized',
+        });
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      post({ playfold: PROTOCOL_VERSION, kind: 'response', id: command.id, ok: false, error: message });
+      post({
+        playfold: PROTOCOL_VERSION,
+        kind: 'response',
+        id: typeof command.id === 'string' ? command.id : String(command.id),
+        ok: false,
+        error: message,
+      });
     }
   }
 

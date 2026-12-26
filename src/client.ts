@@ -9,7 +9,7 @@ interface Inflight {
   id?: string;
   resolve(state?: PlayerState): void;
   reject(error: Error): void;
-  timer: ReturnType<typeof setTimeout>;
+  timer?: ReturnType<typeof setTimeout>;
 }
 
 let defaults: Defaults = {};
@@ -71,7 +71,16 @@ export class Player {
       this.post('hello').catch(() => {});
       this.readyTimer = setTimeout(() => {
         if (!this.isReady && !this.destroyed) {
-          this.emit('error', { message: 'Playfold: the player page did not announce ready' });
+          // Reject `ready` too: leaving it pending hangs every `await player.ready`
+          // (and every waitForReady command queued behind it) forever. A late host
+          // announce cannot un-reject a settled promise, so a timeout stays final.
+          const error = new Error('Playfold: the player page did not announce ready');
+          this.emit('error', { message: error.message });
+          this.rejectReady?.(error);
+          for (const entry of [...this.inflight]) {
+            this.settle(entry);
+            entry.reject(error);
+          }
         }
       }, o.readyTimeout);
     });
@@ -176,8 +185,12 @@ export class Player {
     if (!isMessage(message)) return;
 
     if (message.kind === 'response') {
+      // An envelope without an id is malformed: a missing id must never match a
+      // pre-ready entry (whose id is still undefined), or any confused code
+      // inside the iframe could settle queued commands with fabricated data.
+      if (typeof message.id !== 'string') return;
       for (const entry of this.inflight) {
-        if (entry.id !== message.id) continue;
+        if (entry.id === undefined || entry.id !== message.id) continue;
         this.settle(entry);
         if (message.ok) entry.resolve(message.data);
         else entry.reject(new Error(message.error ?? `Playfold: command failed`));
@@ -235,17 +248,30 @@ export class Player {
       const entry: Inflight = {
         resolve: (state) => resolve(state as PlayerState),
         reject,
-        timer: setTimeout(() => {
+      };
+      const armTimer = (): void => {
+        entry.timer = setTimeout(() => {
           this.inflight.delete(entry);
           reject(new Error(`Playfold: "${name}" timed out`));
-        }, timeout),
+        }, timeout);
       };
       this.inflight.add(entry);
       if (waitForReady) {
         this.ready
-          .then(() => this.inflight.has(entry) && this.send(entry, name, value, payload))
+          .then(() => {
+            if (this.inflight.has(entry)) {
+              // The timeout clock starts when the command actually goes out,
+              // not at call time: a slow-loading but healthy player page must
+              // not make every control call fail before it is even sent.
+              armTimer();
+              this.send(entry, name, value, payload);
+            }
+          })
           .catch(() => entry.reject(new Error('Playfold: player was destroyed')));
-      } else this.send(entry, name, value, payload);
+      } else {
+        armTimer();
+        this.send(entry, name, value, payload);
+      }
     });
   }
 

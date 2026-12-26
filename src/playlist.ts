@@ -62,7 +62,16 @@ export interface Playlist {
  * ```
  */
 export function follow(playlist: Playlist, queue: { on(event: 'change', listener: (change: { index: number; track: TrackInfo }) => void): () => void }): () => void {
-  const stop = queue.on('change', ({ index }) => playlist.select(index));
+  const stop = queue.on('change', ({ index }) => {
+    // The queue can shrink between changes (set() with a shorter list): a stale
+    // out-of-range index must not throw — queue.fire() would log it on every
+    // later change and the highlight would silently stop following.
+    try {
+      playlist.select(index);
+    } catch {
+      /* the next in-range change re-syncs the highlight */
+    }
+  });
   return stop;
 }
 

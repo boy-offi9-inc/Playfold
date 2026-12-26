@@ -5,6 +5,53 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- **`checkUrl`/asset probes no longer follow redirects blindly** — every hop is
+  re-validated against the internal-host rules (`redirect: 'manual'` + a checked
+  redirect loop, max 5 hops). An attacker page could previously 302 its
+  `og:image` straight at `http://169.254.169.254/…` (or exploit DNS rebinding,
+  the same TOCTOU shape) and the checker fetched it.
+- **Internal-host refusal closes the notation gaps**: IPv4-mapped IPv6
+  (`[::ffff:127.0.0.1]`, hex forms), `.internal` and `*.nip.io` names are now
+  refused alongside the existing ranges.
+- **Every `og:image` value is validated**, not just the first — platforms often
+  keep the last of several tags.
+- **Crawler body reads are capped** at 2 MB, so a hostile page cannot stream
+  unbounded data into the checker's memory. Responses without a streaming body
+  fall back to `text()` (mock compatibility).
+
+### Fixed
+
+- **`player.ready` no longer hangs forever on `readyTimeout`** — it rejects, and
+  queued `waitForReady` commands settle with the same error; a late host
+  `ready` after the timeout stays rejected.
+- **`allowedOrigins` passed as a string no longer kills the host silently** —
+  it was iterated character by character (one `postMessage` per character, each
+  with a one-character `targetOrigin`, all swallowed). It is coerced to
+  `[allowed]`.
+- **A response envelope without an `id` can no longer settle a queued
+  pre-ready command** with fabricated data — the id must be a string and match
+  a sent command.
+- **Command timeout clock starts when the command is sent**, not at call time —
+  a slow-loading but healthy player page no longer makes every control call
+  fail before it is even sent.
+- **The host answers an error response when the state cannot be cloned**
+  (non-cloneable values made `postMessage` throw, was swallowed, and the parent
+  hung to its timeout), and never echoes a non-string command `id`.
+- **Analytics credits one `listen` per play** — the trailing `timeupdate` after
+  `ended` re-credited a second full listen; per-track state now resets on
+  trackchange/load only.
+- **One end-of-track advances the queue once** — `ended` and `nexttrack` fire
+  together for the same event (headset/lockscreen); background moves are
+  coalesced instead of loading two tracks.
+- **`follow` tolerates a stale queue index** after the playlist shrinks instead
+  of throwing on every later change.
+- **oEmbed dimensions are clamped** to integers 1–10000 and a sub-1 `maxwidth`
+  no longer floors to `width="0"`.
+
 ## [1.11.0] - 2026-12-10
 
 ### Added

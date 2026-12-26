@@ -88,6 +88,12 @@ export function createQueue(player: QueuePlayer, tracks: TrackInfo[], options: Q
     return true;
   };
 
+  // 'ended' and 'nexttrack' fire together for one end-of-track (player page plus
+  // headset/lockscreen). Both used to call next() and each performed its own
+  // load() — the track after next was skipped. One background move at a time;
+  // the claim is taken synchronously so both events cannot both get through.
+  let backgroundMove = false;
+
   const next = (): Promise<boolean> =>
     enqueue(async () => {
       const target = index + 1;
@@ -115,9 +121,15 @@ export function createQueue(player: QueuePlayer, tracks: TrackInfo[], options: Q
 
   // Moves that nobody awaits report through the `error` event instead.
   const background = (move: () => Promise<boolean>): void => {
-    move().catch((error: unknown) => {
-      if (!destroyed) fire(listeners.error, error instanceof Error ? error : new Error(String(error)));
-    });
+    if (backgroundMove) return;
+    backgroundMove = true;
+    move()
+      .catch((error: unknown) => {
+        if (!destroyed) fire(listeners.error, error instanceof Error ? error : new Error(String(error)));
+      })
+      .finally(() => {
+        backgroundMove = false;
+      });
   };
 
   const stops: Array<() => void> = [];
