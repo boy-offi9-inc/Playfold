@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playfold demo</title>
+<meta name="description" content="Static demo of the @boy-offi9-inc/playfold iframe media-player SDK, loaded from the published npm CDN build.">
+<style>
+  :root {
+    --accent: #f97316;
+    --transition: 0.25s ease;
+    --radius: 14px;
+  }
+  html[data-theme="dark"] {
+    --bg: #0b1020;
+    --panel: #121a30;
+    --panel-2: #0f1526;
+    --text: #e7ecf7;
+    --muted: #93a0bb;
+    --border: #232f4d;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  html[data-theme="light"] {
+    --bg: #f5f7fc;
+    --panel: #ffffff;
+    --panel-2: #eef1f9;
+    --text: #1b2437;
+    --muted: #5b6884;
+    --border: #d9e0ef;
+    --shadow: 0 10px 30px rgba(27, 36, 55, 0.12);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    transition: background var(--transition), color var(--transition);
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 24px 20px 64px; }
+
+  /* Hero */
+  header.hero { padding: 40px 0 28px; text-align: center; }
+  .hero img.wordmark { width: min(320px, 78vw); height: auto; transition: opacity var(--transition); }
+  .hero p.tagline { color: var(--muted); margin: 14px auto 0; max-width: 52ch; }
+  .hero .version { display: inline-block; margin-top: 14px; font-size: 13px; color: var(--muted);
+    border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; background: var(--panel-2); }
+
+  /* Topbar controls */
+  .topbar {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center;
+    margin: 8px 0 32px;
+  }
+  .topbar .group {
+    display: flex; gap: 8px; align-items: center;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 999px; padding: 8px 12px;
+    transition: background var(--transition), border-color var(--transition);
+  }
+  .topbar .label { font-size: 13px; color: var(--muted); margin-right: 2px; }
+  button {
+    font: inherit; cursor: pointer; color: var(--text);
+    background: var(--panel); border: 1px solid var(--border); border-radius: 999px;
+    padding: 7px 14px;
+    transition: background var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
+  }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .swatch { width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 2px solid transparent; }
+  .swatch[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 3px var(--panel-2); }
+
+  /* Cards */
+  section { margin: 34px 0; }
+  h2 { font-size: 20px; margin: 0 0 6px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+  .card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px; box-shadow: var(--shadow);
+    transition: background var(--transition), border-color var(--transition);
+  }
+  .card h3 { margin: 0 0 12px; font-size: 16px; }
+  .mount { border-radius: 10px; overflow: hidden; }
+  .mount iframe.playfold-frame { border-radius: 10px; }
+
+  /* Control row */
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+  .controls .seek { flex: 1 1 220px; min-width: 160px; accent-color: var(--accent); transition: accent-color var(--transition); }
+  .controls .time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; min-width: 92px; text-align: center; }
+
+  /* Event log */
+  .log {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px; margin-top: 14px; max-height: 220px; overflow-y: auto;
+    font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .log .entry { display: flex; gap: 10px; }
+  .log .t { color: var(--muted); flex: 0 0 auto; }
+  .log .name { color: var(--accent); flex: 0 0 auto; min-width: 90px; transition: color var(--transition); }
+  .log .data { color: var(--muted); overflow-wrap: anywhere; }
+
+  /* Playlist */
+  #playlist { margin-top: 14px; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  #playlist .pf-plist button { color: var(--text); }
+
+  footer { margin-top: 48px; color: var(--muted); font-size: 13px; text-align: center; }
+  footer a { color: var(--accent); }
+
+  @media (max-width: 720px) {
+    .card-grid { grid-template-columns: 1fr; }
+    header.hero { padding: 24px 0 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <img class="wordmark" id="wordmark" src="assets/logo-wordmark-light.svg" alt="Playfold">
+    <p class="tagline">A thin client–host layer over an iframe and <code>postMessage</code>.
+      This demo page mounts real players with the published CDN build — every command below crosses the wire.</p>
+    <span class="version" id="sdk-version">loading…</span>
+  </header>
+
+  <div class="topbar">
+    <div class="group" role="group" aria-label="Accent color">
+      <span class="label">Accent</span>
+      <button class="swatch" type="button" data-accent="#f97316" style="background:#f97316" aria-pressed="true" aria-label="Orange accent"></button>
+      <button class="swatch" type="button" data-accent="#38bdf8" style="background:#38bdf8" aria-pressed="false" aria-label="Sky accent"></button>
+      <button class="swatch" type="button" data-accent="#a3e635" style="background:#a3e635" aria-pressed="false" aria-label="Lime accent"></button>
+    </div>
+    <div class="group" role="group" aria-label="Color theme">
+      <span class="label">Theme</span>
+      <button type="button" id="theme-dark" aria-pressed="true">Dark</button>
+      <button type="button" id="theme-light" aria-pressed="false">Light</button>
+    </div>
+  </div>
+
+  <section aria-labelledby="cards-h">
+    <h2 id="cards-h">Players mounted via <code>data-playfold</code></h2>
+    <p class="sub">Each card is an iframe hosting the default UI (<code>PlayfoldUI.mountPlayer</code> on the host page),
+      controlled from here by the client API over the postMessage protocol.</p>
+    <div class="card-grid">
+      <div class="card">
+        <h3>Audio</h3>
+        <div class="mount"
+          id="audio-mount"
+          data-playfold="host.html?src=https%3A%2F%2Fwww.soundhelix.com%2Fexamples%2Fmp3%2FSoundHelix-Song-1.mp3&amp;title=SoundHelix%20Song%201&amp;subtitle=SoundHelix&amp;kind=audio"></div>
+      </div>
+      <div class="card">
+        <h3>Video</h3>
+        <div class="mount"
+          id="video-mount"
+          data-playfold="host.html?src=https%3A%2F%2Finteractive-examples.mdn.mozilla.net%2Fmedia%2Fcc0-videos%2Fflower.mp4&amp;title=Flower&amp;subtitle=MDN%20CC0%20sample&amp;kind=video&amp;poster="></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <div class="controls" aria-label="Audio player controls">
+        <button type="button" id="btn-play">▶ Play</button>
+        <button type="button" id="btn-mute">🔇 Mute</button>
+        <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
+        <span class="time" id="time">0:00 / 0:00</span>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="playlist-h">
+    <h2 id="playlist-h">Playlist queue</h2>
+    <p class="sub"><code>Playfold.createQueue</code> on the client + <code>PlayfoldUI.mountPlaylist</code> for the
+      tracklist. Clicking a row calls <code>queue.jump()</code>, which sends a <code>load</code> command to the
+      audio player — no iframe reload, so playback keeps its autoplay permission.</p>
+    <div id="playlist"></div>
+  </section>
+
+  <section aria-labelledby="log-h">
+    <h2 id="log-h">Wire events</h2>
+    <p class="sub">Events received over the postMessage protocol from the audio player
+      (<code>timeupdate</code> is throttled to 250&nbsp;ms by the host).</p>
+    <div class="log" id="log" aria-live="polite"></div>
+  </section>
+
+  <footer>
+    Built with <a href="https://www.npmjs.com/package/@boy-offi9-inc/playfold">@boy-offi9-inc/playfold</a>
+    loaded from unpkg — no bundler, no dependencies. See <code>demo/README.md</code>.
+  </footer>
+</div>
+
+<script src="https://unpkg.com/@boy-offi9-inc/playfold@1.11.1/dist/playfold.global.js"></script>
+<script src="https://unpkg.com/@boy-offi9-inc/playfold@1.11.1/dist/playfold-ui.global.js"></script>
+<!-- Site-wide defaults must be set before players mount; the CDN build only auto-scans at
+     DOMContentLoaded, so configuring here (still while loading) is early enough. -->
+<script>
+  // Keep every mount on this origin, wherever the demo is hosted (repo checkout, localhost, GitHub Pages project path).
+  var PlayfoldHost = location.pathname.replace(/[^/]*$/, '') + 'host.html';
+  Playfold.configure({
+    baseUrl: location.origin,
+    path: PlayfoldHost,
+    params: { accent: '#f97316', theme: 'dark' },
+  });
+</script>
+<script>
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---- state -----------------------------------------------------------
+  var accent = '#f97316';
+  var theme = 'dark';
+  var audioPlayer = null;
+  var muted = false;
+  var playing = false;
+  var duration = 0;
+
+  var MEDIA = {
+    soundhelix: 'https://www.soundhelix.com',
+    mdn: 'https://interactive-examples.mdn.mozilla.net'
+  };
+
+  // ---- event log -------------------------------------------------------
+  var logEl = $('log');
+  function fmtTime(s) {
+    if (!isFinite(s)) return '–:––';
+    var m = Math.floor(s / 60), r = Math.floor(s % 60);
+    return m + ':' + String(r).padStart(2, '0');
+  }
+  function log(name, data) {
+    var row = document.createElement('div');
+    row.className = 'entry';
+    var t = document.createElement('span'); t.className = 't'; t.textContent = new Date().toLocaleTimeString();
+    var n = document.createElement('span'); n.className = 'name'; n.textContent = name;
+    var d = document.createElement('span'); d.className = 'data';
+    d.textContent = data === undefined ? '' : (typeof data === 'string' ? data : JSON.stringify(data));
+    row.append(t, n, d);
+    logEl.prepend(row);
+    while (logEl.children.length > 40) logEl.removeChild(logEl.lastChild);
+  }
+
+  function wirePlayer(player, label) {
+    ['ready', 'play', 'pause', 'ended', 'seeked', 'timeupdate', 'durationchange', 'volumechange', 'trackchange', 'error']
+      .forEach(function (ev) {
+        player.on(ev, function (data) { log(ev + ' · ' + label, data); });
+      });
+  }
+
+  // ---- mounting --------------------------------------------------------
+  // The CDN build auto-runs scan() at DOMContentLoaded, but any scan() before that
+  // mounts first and the auto-scan then skips the already-mounted elements. Mounting
+  // ourselves keeps the Player handles; remount() destroys and re-mounts fresh so
+  // accent/theme params reach the host page.
+  var tracked = [];
+  function mountAll() {
+    var players = Playfold.scan();
+    tracked = players.slice();
+    audioPlayer = players.filter(function (p) {
+      return p.iframe.closest('.mount').id === 'audio-mount';
+    })[0];
+    return audioPlayer;
+  }
+  function remount(accentValue, themeValue) {
+    Playfold.configure({ params: { accent: accentValue, theme: themeValue } });
+    tracked.forEach(function (p) { try { p.destroy(); } catch (e) { /* already gone */ } });
+    tracked = [];
+    ['audio-mount', 'video-mount'].forEach(function (id) {
+      $(id).querySelectorAll('iframe').forEach(function (f) { f.remove(); });
+    });
+    var p = mountAll();
+    if (!p) { log('error · mount', 'audio player not found after re-mount'); return; }
+    playing = false; muted = false; duration = 0;
+    btnPlay.textContent = '▶ Play'; btnMute.textContent = '🔇 Mute'; timeEl.textContent = '0:00 / 0:00';
+    wirePlayer(p, 'audio');
+    setupPlaylist();
+  }
+
+  // ---- controls --------------------------------------------------------
+  var btnPlay = $('btn-play'), btnMute = $('btn-mute'), seek = $('seek'), timeEl = $('time');
+  btnPlay.addEventListener('click', function () {
+    if (!audioPlayer) return;
+    if (playing) { audioPlayer.pause(); } else { audioPlayer.play().catch(function (e) { log('error', String(e && e.message || e)); }); }
+  });
+  btnMute.addEventListener('click', function () {
+    if (!audioPlayer) return;
+    muted = !muted;
+    audioPlayer.setMuted(muted).then(function () {
+      btnMute.textContent = muted ? '🔊 Unmute' : '🔇 Mute';
+    }).catch(function (e) { log('error', String(e && e.message || e)); });
+  });
+  var seeking = false;
+  seek.addEventListener('input', function () {
+    if (!audioPlayer || !duration) return;
+    timeEl.textContent = fmtTime(seek.value / 1000 * duration) + ' / ' + fmtTime(duration);
+  });
+  seek.addEventListener('change', function () {
+    if (!audioPlayer || !duration) return;
+    audioPlayer.seek(seek.value / 1000 * duration).catch(function (e) { log('error', String(e && e.message || e)); });
+  });
+
+  function audioUIUpdate(state) {
+    if (state === 'play') { playing = true; btnPlay.textContent = '⏸ Pause'; }
+    if (state === 'pause') { playing = false; btnPlay.textContent = '▶ Play'; }
+  }
+
+  // ---- playlist (createQueue + mountPlaylist) --------------------------
+  var TRACKS = [
+    { src: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3', title: 'SoundHelix Song 1', subtitle: 'SoundHelix' },
+    { src: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3', title: 'SoundHelix Song 2', subtitle: 'SoundHelix' },
+    { src: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3', title: 'SoundHelix Song 3', subtitle: 'SoundHelix' }
+  ];
+  var queue = null;
+  function setupPlaylist() {
+    if (!audioPlayer || !PlayfoldUI.mountPlaylist) return;
+    $('playlist').innerHTML = '';
+    if (queue) queue.destroy();
+    // The audio card already shows TRACKS[0], so the queue loads nothing on creation.
+    queue = Playfold.createQueue(audioPlayer, TRACKS, { autoplay: false, autoAdvance: true });
+    var list = PlayfoldUI.mountPlaylist($('playlist'), TRACKS);
+    list.on('activate', function (row) {
+      queue.jump(row.index).catch(function (e) { log('error · queue', String(e && e.message || e)); });
+    });
+    if (PlayfoldUI.follow) PlayfoldUI.follow(list, queue);
+    queue.on('change', function (info) { log('queue change', { index: info.index, title: info.track.title }); });
+    queue.on('error', function (e) { log('queue error', String(e && e.message || e)); });
+  }
+
+  // ---- accent + theme pickers -----------------------------------------
+  var WORDMARKS = { dark: 'assets/logo-wordmark-light.svg', light: 'assets/logo-wordmark-dark.svg' };
+  document.querySelectorAll('.swatch').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      accent = btn.dataset.accent;
+      document.querySelectorAll('.swatch').forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+      document.documentElement.style.setProperty('--accent', accent);
+      remount(accent, theme);
+    });
+  });
+  function setTheme(next) {
+    theme = next;
+    document.documentElement.dataset.theme = next;
+    $('theme-dark').setAttribute('aria-pressed', String(next === 'dark'));
+    $('theme-light').setAttribute('aria-pressed', String(next === 'light'));
+    $('wordmark').src = WORDMARKS[next];
+    remount(accent, theme);
+  }
+  $('theme-dark').addEventListener('click', function () { setTheme('dark'); });
+  $('theme-light').addEventListener('click', function () { setTheme('light'); });
+
+  // ---- boot ------------------------------------------------------------
+  $('sdk-version').textContent = 'playfold@' + (Playfold.version || '?') + ' · ui@' + (PlayfoldUI.version || '?') + ' · CDN build';
+
+  // Mount synchronously (document is still loading, so the CDN auto-scan defers to
+  // DOMContentLoaded and will skip our already-mounted elements).
+  var audio = mountAll();
+  if (!audio) { remount(accent, theme); }
+  else {
+    wirePlayer(audio, 'audio');
+    audio.on('play', function () { audioUIUpdate('play'); });
+    audio.on('pause', function () { audioUIUpdate('pause'); });
+    audio.on('timeupdate', function (d) {
+      if (seeking) return;
+      if (d.duration) duration = d.duration;
+      seek.value = d.duration ? Math.round(d.currentTime / d.duration * 1000) : 0;
+      timeEl.textContent = fmtTime(d.currentTime) + ' / ' + fmtTime(d.duration);
+    });
+    audio.on('durationchange', function (d) { if (d && d.duration) duration = d.duration; });
+    setupPlaylist();
+    log('boot', 'audio player mounted via data-playfold scan');
+  }
+</script>
+</body>
+</html>

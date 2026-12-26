@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playfold demo host</title>
+<style>html, body { margin: 0; background: transparent; }</style>
+</head>
+<body>
+<div id="player"></div>
+<!--
+  Player page for the demo. It hosts the default Playfold UI (playfold-ui CDN build) and
+  connects the postMessage host automatically, so the embedding page can control it.
+  Only the two public-domain media origins below may supply src/poster URLs.
+-->
+<script src="https://unpkg.com/@boy-offi9-inc/playfold@1.11.1/dist/playfold-ui.global.js"></script>
+<script>
+  'use strict';
+  var MEDIA_ORIGINS = [
+    'https://www.soundhelix.com',
+    'https://interactive-examples.mdn.mozilla.net'
+  ];
+  var params = PlayfoldUI.readParams();
+  // Drop empty params (e.g. "&poster=") so mountPlayer uses its own defaults.
+  Object.keys(params).forEach(function (k) { if (params[k] === '' || params[k] == null) delete params[k]; });
+  PlayfoldUI.mountPlayer('#player', Object.assign(params, {
+    allowLoad: true, // the demo playlist uses client-side queues on top of load()
+    allowedSrcOrigins: MEDIA_ORIGINS
+  }));
+</script>
+</body>
+</html>
