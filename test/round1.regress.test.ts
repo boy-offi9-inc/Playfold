@@ -351,7 +351,7 @@ describe('client regressions', () => {
     let settled = false;
     void player.getState().then(() => {
       settled = true;
-    });
+    }).catch(() => undefined); // destroy() at test end rejects it — don't leak an unhandled rejection
     dispatch({ playfold: PROTOCOL_VERSION, kind: 'response', ok: true, data: { currentTime: 666 } });
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(settled).toBe(false);
