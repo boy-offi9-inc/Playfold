@@ -190,11 +190,12 @@
 <!-- Site-wide defaults must be set before players mount; the CDN build only auto-scans at
      DOMContentLoaded, so configuring here (still while loading) is early enough. -->
 <script>
-  // Keep every mount on this origin, wherever the demo is hosted (repo checkout, localhost, GitHub Pages project path).
-  var PlayfoldHost = location.pathname.replace(/[^/]*$/, '') + 'host.html';
+  // Keep every mount in this directory, wherever the demo is hosted (repo checkout, localhost, GitHub Pages project path).
+  // Each mount's data-playfold value ("host.html?...") is resolved against baseUrl, so baseUrl
+  // must be the page's directory — location.origin alone breaks project-path hosts like Pages.
+  var PlayfoldHost = new URL('.', location.href).href;
   Playfold.configure({
-    baseUrl: location.origin,
-    path: PlayfoldHost,
+    baseUrl: PlayfoldHost,
     params: { accent: '#f97316', theme: 'dark' },
   });
 </script>
