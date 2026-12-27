@@ -115,7 +115,7 @@
 <div class="wrap">
 
   <header class="hero">
-    <img class="wordmark" id="wordmark" src="assets/logo-wordmark-light.svg" alt="Playfold">
+    <img class="wordmark" id="wordmark" src="assets/logo-wordmark-dark.svg" alt="Playfold">
     <p class="tagline">A thin client–host layer over an iframe and <code>postMessage</code>.
       This demo page mounts real players with the published CDN build — every command below crosses the wire.</p>
     <span class="version" id="sdk-version">loading…</span>
@@ -150,7 +150,7 @@
         <h3>Video</h3>
         <div class="mount"
           id="video-mount"
-          data-playfold="host.html?src=https%3A%2F%2Fmdn.github.io%2Fshared-assets%2Fvideos%2Fflower.mp4&amp;title=Flower&amp;subtitle=MDN%20CC0%20sample&amp;kind=video&amp;poster="></div>
+          data-playfold="host.html?src=https%3A%2F%2Fmdn.github.io%2Fshared-assets%2Fvideos%2Fflower.mp4&amp;title=Flower&amp;subtitle=MDN%20CC0%20sample&amp;kind=video&amp;aspectRatio=16%2F9&amp;poster="></div>
       </div>
     </div>
 
@@ -317,7 +317,7 @@
   }
 
   // ---- accent + theme pickers -----------------------------------------
-  var WORDMARKS = { dark: 'assets/logo-wordmark-light.svg', light: 'assets/logo-wordmark-dark.svg' };
+  var WORDMARKS = { dark: 'assets/logo-wordmark-dark.svg', light: 'assets/logo-wordmark-light.svg' };
   document.querySelectorAll('.swatch').forEach(function (btn) {
     btn.addEventListener('click', function () {
       accent = btn.dataset.accent;
