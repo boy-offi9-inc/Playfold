@@ -5,6 +5,53 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.11.2] - 2026-12-28
+
+### Security
+
+- **SSRF: `localhost.` (trailing-dot FQDN) is now refused** — it is a valid URL
+  that still resolves to the loopback; the private-host check previously let it
+  through, both directly and as a redirect target. All trailing dots are
+  stripped before the host test.
+- **SSRF: CGNAT (`100.64/10`), benchmarking (`198.18/15`), multicast (`224/4`),
+  reserved (`240/4`) and NAT64 (`64:ff9b::/96`) ranges are refused** as internal
+  hosts.
+- **Redirects can no longer downgrade https to http**, and credentials
+  (`user:pass@`) in a redirect `Location` are stripped before the next hop.
+- **Demo host page locks the wire to same-origin** (`allowedOrigins:
+  [location.origin]`) and both demo pages ship a Content-Security-Policy meta
+  (`default-src 'none'`, unpkg-only scripts, no connect-src).
+
+### Fixed
+
+- `createGroup` exclusive pause: iterates a snapshot so a player that removes
+  itself from inside `pause()` no longer makes the loop skip the remaining
+  members, and a synchronously throwing `pause()` can no longer escape into the
+  page's event handler (it fires the group `error` event instead).
+- `group.add()` listens before pushing, so a player that throws during wiring is
+  not left in `group.players` unlistened; one broken member no longer aborts
+  `createGroup`; `destroy()` now nulls `current`.
+- `readDataset` no longer treats `data-params` / `data-parameters` as query
+  parameter attributes (only `data-paramFoo` maps to `?foo`).
+- `mergeOptions` falls back to the default (and caps at 5 minutes) for
+  non-positive or runaway `timeout` / `readyTimeout` values; `cssSize` treats
+  negative sizes as unset instead of emitting `-40px`.
+- `browser.ts` sets `__playfoldLoaded` only after the global is defined, so a
+  sealed `Playfold` global can no longer leave the flag set while `scan()` never
+  ran.
+- `cli.ts` warns on unrecognized flags instead of silently ignoring them.
+- `metaHandler` clamps `cacheSeconds` to >= 0, matches `oembedPath`
+  case-insensitively, and bounds `author_name` to 512 characters in
+  `buildOEmbed`.
+
+### Demo
+
+- The control wiring (play/pause labels, seek, time display) is re-attached
+  after an accent/theme remount — previously the seek bar went permanently dead
+  after the first theme change.
+- The seek drag guard works (drag no longer snaps back on the next timeupdate).
+- `type=audio` / `type=video` params replace the silently-ignored `kind=` ones.
+
 ## [1.11.1] - 2026-12-26
 
 ### Security

@@ -280,7 +280,7 @@ export function buildOEmbed(
     provider_name: options.siteName ?? pageUrl.hostname,
     provider_url: pageUrl.origin,
   };
-  if (track.author) out.author_name = track.author;
+  if (track.author) out.author_name = track.author.slice(0, 512);
   if (picture) {
     out.thumbnail_url = picture.url;
     if (picture.width) out.thumbnail_width = picture.width;
@@ -451,7 +451,7 @@ export function createMetaHandler(options: MetaHandlerOptions) {
   const origin = new URL(absolute(options.origin, 'origin')).origin;
   const oembedPath = options.oembedPath === undefined ? '/oembed' : options.oembedPath;
   const oembedUrl = options.oembedUrl ?? (oembedPath === false ? undefined : origin + oembedPath);
-  const maxAge = options.cacheSeconds ?? 300;
+  const maxAge = Math.max(0, Math.round(typeof options.cacheSeconds === 'number' && Number.isFinite(options.cacheSeconds) ? options.cacheSeconds : 300));
   const cache = `public, max-age=${maxAge}`;
 
   return async function metaHandler(req: RequestLike, res: ResponseLike, next?: Next): Promise<void> {
@@ -472,7 +472,7 @@ export function createMetaHandler(options: MetaHandlerOptions) {
       const requestUrl = new URL(safe, origin);
       if (requestUrl.origin !== origin) return reply(res, 400, 'text/plain; charset=utf-8', 'Bad request');
 
-      if (oembedPath !== false && requestUrl.pathname === oembedPath) {
+      if (oembedPath !== false && requestUrl.pathname.toLowerCase() === oembedPath.toLowerCase()) {
         const wanted = requestUrl.searchParams.get('url') ?? '';
         let target: URL | undefined;
         try {

@@ -151,7 +151,7 @@ export function analyze(parsed: ParsedMeta): Finding[] {
   return out;
 }
 
-const PRIVATE_HOST = /^(localhost$|127\.|10\.|192\.168\.|169\.254\.|0\.|\[::1\]$|\[fc|fd|\[fe80|\[::ffff:)/i;
+const PRIVATE_HOST = /^(localhost$|127\.|10\.|192\.168\.|169\.254\.|0\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|198\.1[89]\.|22[4-9]\.|2[34]\d\.|2(4[0-9]|5[0-5])\.|\[::1\]$|\[fc|fd|\[fe80|\[::ffff:|\[64:ff9b:)/i;
 
 /**
  * A crawler-checker is a server-side fetch of URLs a scanned page chose, so
@@ -168,7 +168,9 @@ function publiclyFetchable(url: string): boolean {
     return false;
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
-  const host = parsed.hostname.toLowerCase();
+  // "localhost." is a valid FQDN form that still resolves to the loopback —
+  // strip every trailing dot before testing.
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/, '');
   return (
     !PRIVATE_HOST.test(host) &&
     host !== '[::]' &&
@@ -212,6 +214,14 @@ async function fetchChecked(
       }
       if (next.protocol !== 'http:' && next.protocol !== 'https:') {
         throw new Error(`redirect to a non-http(s) URL (${next.protocol})`);
+      }
+      if (current.startsWith('https:') && next.protocol === 'http:') {
+        throw new Error('redirect downgrades https to http');
+      }
+      // A hostile Location header must not smuggle credentials into the next hop.
+      if (next.username || next.password) {
+        next.username = '';
+        next.password = '';
       }
       current = next.href;
       continue;

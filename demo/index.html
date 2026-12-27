@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Playfold demo</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://unpkg.com 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' https: data:; media-src 'none'; frame-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Static demo of the @boy-offi9-inc/playfold iframe media-player SDK, loaded from the published npm CDN build.">
 <style>
   :root {
@@ -144,13 +145,13 @@
         <h3>Audio</h3>
         <div class="mount"
           id="audio-mount"
-          data-playfold="host.html?src=https%3A%2F%2Fdownload.samplelib.com%2Fmp3%2Fsample-15s.mp3&amp;title=Sample%20Track%201&amp;subtitle=samplelib.com&amp;kind=audio"></div>
+          data-playfold="host.html?src=https%3A%2F%2Fdownload.samplelib.com%2Fmp3%2Fsample-15s.mp3&amp;title=Sample%20Track%201&amp;subtitle=samplelib.com&amp;type=audio"></div>
       </div>
       <div class="card">
         <h3>Video</h3>
         <div class="mount"
           id="video-mount"
-          data-playfold="host.html?src=https%3A%2F%2Fmdn.github.io%2Fshared-assets%2Fvideos%2Fflower.mp4&amp;title=Flower&amp;subtitle=MDN%20CC0%20sample&amp;kind=video&amp;aspectRatio=16%2F9&amp;poster="></div>
+          data-playfold="host.html?src=https%3A%2F%2Fmdn.github.io%2Fshared-assets%2Fvideos%2Fflower.mp4&amp;title=Flower&amp;subtitle=MDN%20CC0%20sample&amp;type=video&amp;aspectRatio=16%2F9&amp;poster="></div>
       </div>
     </div>
 
@@ -263,6 +264,7 @@
     playing = false; muted = false; duration = 0;
     btnPlay.textContent = 'Play'; btnMute.textContent = 'Mute'; timeEl.textContent = '0:00 / 0:00';
     wirePlayer(p, 'audio');
+    wireControls(p);
     setupPlaylist();
   }
 
@@ -285,6 +287,7 @@
     timeEl.textContent = fmtTime(seek.value / 1000 * duration) + ' / ' + fmtTime(duration);
   });
   seek.addEventListener('change', function () {
+    seeking = false;
     if (!audioPlayer || !duration) return;
     audioPlayer.seek(seek.value / 1000 * duration).catch(function (e) { log('error', String(e && e.message || e)); });
   });
@@ -292,6 +295,22 @@
   function audioUIUpdate(state) {
     if (state === 'play') { playing = true; btnPlay.textContent = 'Pause'; }
     if (state === 'pause') { playing = false; btnPlay.textContent = 'Play'; }
+  }
+
+  // All audio-player handlers live here so remount() re-wires them — a remount
+  // creates a fresh Player object, and handlers left on the old one are lost.
+  var seeking = false;
+  seek.addEventListener('pointerdown', function () { seeking = true; });
+  function wireControls(p) {
+    p.on('play', function () { audioUIUpdate('play'); });
+    p.on('pause', function () { audioUIUpdate('pause'); });
+    p.on('timeupdate', function (d) {
+      if (seeking) return;
+      if (d.duration) duration = d.duration;
+      seek.value = d.duration ? Math.round(d.currentTime / d.duration * 1000) : 0;
+      timeEl.textContent = fmtTime(d.currentTime) + ' / ' + fmtTime(d.duration);
+    });
+    p.on('durationchange', function (d) { if (d && d.duration) duration = d.duration; });
   }
 
   // ---- playlist (createQueue + mountPlaylist) --------------------------
@@ -346,15 +365,7 @@
   if (!audio) { remount(accent, theme); }
   else {
     wirePlayer(audio, 'audio');
-    audio.on('play', function () { audioUIUpdate('play'); });
-    audio.on('pause', function () { audioUIUpdate('pause'); });
-    audio.on('timeupdate', function (d) {
-      if (seeking) return;
-      if (d.duration) duration = d.duration;
-      seek.value = d.duration ? Math.round(d.currentTime / d.duration * 1000) : 0;
-      timeEl.textContent = fmtTime(d.currentTime) + ' / ' + fmtTime(d.duration);
-    });
-    audio.on('durationchange', function (d) { if (d && d.duration) duration = d.duration; });
+    wireControls(audio);
     setupPlaylist();
     log('boot', 'audio player mounted via data-playfold scan');
   }

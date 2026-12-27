@@ -76,13 +76,23 @@ export function createGroup(players: GroupPlayer[], options: GroupOptions = {}):
         fire(listeners.current, current);
       }
       if (!exclusive) return;
-      for (const other of list) {
+      // Iterate a snapshot: a player that tears itself down from inside its own
+      // pause() mutates `list`, and iterating the live array skips members.
+      for (const other of list.slice()) {
         if (other === player) continue;
-        other.pause().catch((error: unknown) => {
+        // pause() may throw synchronously (host that throws in postMessage) —
+        // swallow like the promise rejection path so the loop always continues.
+        try {
+          void Promise.resolve(other.pause()).catch((error: unknown) => {
+            if (!destroyed) {
+              fire(listeners.error, error instanceof Error ? error : new Error(String(error)));
+            }
+          });
+        } catch (error: unknown) {
           if (!destroyed) {
             fire(listeners.error, error instanceof Error ? error : new Error(String(error)));
           }
-        });
+        }
       }
     });
     const offPause = player.on('pause', () => {
@@ -97,8 +107,13 @@ export function createGroup(players: GroupPlayer[], options: GroupOptions = {}):
   };
 
   for (const player of list) {
-    listen(player);
-    void player.setVolume(volume).catch(() => undefined);
+    // One broken member must not abort group creation (same contract as add()).
+    try {
+      listen(player);
+      void player.setVolume(volume).catch(() => undefined);
+    } catch {
+      /* leave the healthy members working */
+    }
   }
 
   const stopAll = (): void => {
@@ -119,8 +134,8 @@ export function createGroup(players: GroupPlayer[], options: GroupOptions = {}):
         throw new TypeError('Playfold group: player is missing a play() method');
       }
       if (list.includes(player)) return;
-      list.push(player);
       listen(player);
+      list.push(player);
       void player.setVolume(volume).catch(() => undefined);
     },
     remove(player: GroupPlayer) {
@@ -154,6 +169,7 @@ export function createGroup(players: GroupPlayer[], options: GroupOptions = {}):
       destroyed = true;
       stopAll();
       list.length = 0;
+      current = null;
       listeners.current.clear();
       listeners.error.clear();
     },

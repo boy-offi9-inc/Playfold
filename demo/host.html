@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Playfold demo host</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://unpkg.com 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data:; media-src https: blob:; frame-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <style>html, body { margin: 0; background: transparent; }</style>
 </head>
 <body>
@@ -25,7 +26,10 @@
   Object.keys(params).forEach(function (k) { if (params[k] === '' || params[k] == null) delete params[k]; });
   PlayfoldUI.mountPlayer('#player', Object.assign(params, {
     allowLoad: true, // the demo playlist uses client-side queues on top of load()
-    allowedSrcOrigins: MEDIA_ORIGINS
+    allowedSrcOrigins: MEDIA_ORIGINS,
+    // Only the page that embeds this host (same origin on Pages and localhost)
+    // may send commands or receive state.
+    allowedOrigins: [location.origin]
   }));
 </script>
 </body>

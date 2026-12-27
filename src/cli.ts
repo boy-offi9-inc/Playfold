@@ -19,9 +19,14 @@ const MARK: Record<Level, string> = { error: '✖', warn: '▲', info: '·' };
 
 async function main(): Promise<number> {
   const args = process.argv.slice(2);
+  const knownFlags = new Set(['--json', '--help', '-h']);
+  const unknown = args.filter((a) => a.startsWith('-') && !knownFlags.has(a));
   if (args.includes('--help') || args.includes('-h') || !args.length) {
     console.log(HELP);
     return args.length ? 0 : 1;
+  }
+  if (unknown.length) {
+    console.error(`playfold-check: ignoring unrecognized flag(s): ${unknown.join(' ')}`);
   }
   const url = args.find((a) => !a.startsWith('-'));
   if (!url) {

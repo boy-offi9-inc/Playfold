@@ -48,7 +48,9 @@ export interface ResolvedOptions {
 
 export function cssSize(value: number | string | undefined, fallback?: string): string | undefined {
   if (value === undefined || value === '') return fallback;
-  return typeof value === 'number' ? `${value}px` : value;
+  if (typeof value === 'number') return value >= 0 ? `${value}px` : fallback;
+  // A negative CSS size on an iframe is nonsense — treat it as unset.
+  return value.trimStart().startsWith('-') ? fallback : value;
 }
 
 /** Resolve `path` against `baseUrl`, refusing anything that leaves the base origin. */
@@ -78,6 +80,15 @@ export function mergeOptions(defaults: Defaults, options: PlayerOptions): Resolv
   const pick = <K extends keyof Defaults>(key: K): Defaults[K] =>
     (options as Defaults)[key] !== undefined ? (options as Defaults)[key] : defaults[key];
 
+  const num = (key: 'timeout' | 'readyTimeout'): number => {
+    const value = pick(key);
+    // A non-finite or non-positive timeout must fall back to the default, not
+    // create instant command rejections or a multi-minute stall.
+    const hard = { timeout: 5000, readyTimeout: 15000 } as const;
+    return typeof value === 'number' && Number.isFinite(value) && value > 0
+      ? Math.min(value, 300_000)
+      : ((defaults[key] as number | undefined) ?? hard[key]);
+  };
   return {
     baseUrl,
     path: options.path,
@@ -90,8 +101,8 @@ export function mergeOptions(defaults: Defaults, options: PlayerOptions): Resolv
     allow: pick('allow') ?? 'autoplay; encrypted-media; picture-in-picture',
     allowFullscreen: pick('allowFullscreen') ?? true,
     lazy: pick('lazy') ?? true,
-    timeout: pick('timeout') ?? 5000,
-    readyTimeout: pick('readyTimeout') ?? 15000,
+    timeout: num('timeout'),
+    readyTimeout: num('readyTimeout'),
   };
 }
 
@@ -111,7 +122,9 @@ export function readDataset(el: { dataset: Record<string, string | undefined> })
 
   const params: Record<string, ParamValue> = {};
   for (const [key, value] of Object.entries(d)) {
-    if (value !== undefined && key.startsWith('param') && key.length > 5) {
+    // Only data-paramFoo maps to ?foo — exact `params` or `parameters` must not
+    // leak as a stray query parameter.
+    if (value !== undefined && key.length > 5 && /^param[A-Z]/.test(key)) {
       const name = key.charAt(5).toLowerCase() + key.slice(6);
       params[name] = value;
     }
