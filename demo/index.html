@@ -144,20 +144,20 @@
         <h3>Audio</h3>
         <div class="mount"
           id="audio-mount"
-          data-playfold="host.html?src=https%3A%2F%2Fwww.soundhelix.com%2Fexamples%2Fmp3%2FSoundHelix-Song-1.mp3&amp;title=SoundHelix%20Song%201&amp;subtitle=SoundHelix&amp;kind=audio"></div>
+          data-playfold="host.html?src=https%3A%2F%2Fdownload.samplelib.com%2Fmp3%2Fsample-15s.mp3&amp;title=Sample%20Track%201&amp;subtitle=samplelib.com&amp;kind=audio"></div>
       </div>
       <div class="card">
         <h3>Video</h3>
         <div class="mount"
           id="video-mount"
-          data-playfold="host.html?src=https%3A%2F%2Finteractive-examples.mdn.mozilla.net%2Fmedia%2Fcc0-videos%2Fflower.mp4&amp;title=Flower&amp;subtitle=MDN%20CC0%20sample&amp;kind=video&amp;poster="></div>
+          data-playfold="host.html?src=https%3A%2F%2Fmdn.github.io%2Fshared-assets%2Fvideos%2Fflower.mp4&amp;title=Flower&amp;subtitle=MDN%20CC0%20sample&amp;kind=video&amp;poster="></div>
       </div>
     </div>
 
     <div class="card" style="margin-top:20px">
       <div class="controls" aria-label="Audio player controls">
-        <button type="button" id="btn-play">▶ Play</button>
-        <button type="button" id="btn-mute">🔇 Mute</button>
+        <button type="button" id="btn-play">Play</button>
+        <button type="button" id="btn-mute">Mute</button>
         <input class="seek" id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
         <span class="time" id="time">0:00 / 0:00</span>
       </div>
@@ -210,11 +210,6 @@
   var playing = false;
   var duration = 0;
 
-  var MEDIA = {
-    soundhelix: 'https://www.soundhelix.com',
-    mdn: 'https://interactive-examples.mdn.mozilla.net'
-  };
-
   // ---- event log -------------------------------------------------------
   var logEl = $('log');
   function fmtTime(s) {
@@ -265,7 +260,7 @@
     var p = mountAll();
     if (!p) { log('error · mount', 'audio player not found after re-mount'); return; }
     playing = false; muted = false; duration = 0;
-    btnPlay.textContent = '▶ Play'; btnMute.textContent = '🔇 Mute'; timeEl.textContent = '0:00 / 0:00';
+    btnPlay.textContent = 'Play'; btnMute.textContent = 'Mute'; timeEl.textContent = '0:00 / 0:00';
     wirePlayer(p, 'audio');
     setupPlaylist();
   }
@@ -280,7 +275,7 @@
     if (!audioPlayer) return;
     muted = !muted;
     audioPlayer.setMuted(muted).then(function () {
-      btnMute.textContent = muted ? '🔊 Unmute' : '🔇 Mute';
+      btnMute.textContent = muted ? 'Unmute' : 'Mute';
     }).catch(function (e) { log('error', String(e && e.message || e)); });
   });
   var seeking = false;
@@ -294,15 +289,15 @@
   });
 
   function audioUIUpdate(state) {
-    if (state === 'play') { playing = true; btnPlay.textContent = '⏸ Pause'; }
-    if (state === 'pause') { playing = false; btnPlay.textContent = '▶ Play'; }
+    if (state === 'play') { playing = true; btnPlay.textContent = 'Pause'; }
+    if (state === 'pause') { playing = false; btnPlay.textContent = 'Play'; }
   }
 
   // ---- playlist (createQueue + mountPlaylist) --------------------------
   var TRACKS = [
-    { src: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3', title: 'SoundHelix Song 1', subtitle: 'SoundHelix' },
-    { src: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3', title: 'SoundHelix Song 2', subtitle: 'SoundHelix' },
-    { src: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3', title: 'SoundHelix Song 3', subtitle: 'SoundHelix' }
+    { src: 'https://download.samplelib.com/mp3/sample-15s.mp3', title: 'Sample Track 1', subtitle: 'samplelib.com' },
+    { src: 'https://download.samplelib.com/mp3/sample-9s.mp3', title: 'Sample Track 2', subtitle: 'samplelib.com' },
+    { src: 'https://download.samplelib.com/mp3/sample-6s.mp3', title: 'Sample Track 3', subtitle: 'samplelib.com' }
   ];
   var queue = null;
   function setupPlaylist() {

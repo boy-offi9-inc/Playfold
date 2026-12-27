@@ -23,15 +23,15 @@ No bundler, no build step, no runtime dependencies.
 ## Files
 
 - `index.html` — the demo page (inline CSS/JS)
-- `host.html` — the player page embedded in the iframes; hosts `PlayfoldUI.mountPlayer` with `allowLoad: true` and a media-origin allow-list (SoundHelix, MDN cc0-videos)
+- `host.html` — the player page embedded in the iframes; hosts `PlayfoldUI.mountPlayer` with `allowLoad: true` and a media-origin allow-list (samplelib.com, MDN shared-assets)
 - `assets/` — wordmark SVGs copied from the repo `assets/` so the demo deploys standalone
 
 ## Media
 
 Public-domain / freely usable samples, verified reachable:
 
-- Audio: SoundHelix Song 1–3 (`https://www.soundhelix.com/examples/mp3/SoundHelix-Song-N.mp3`)
-- Video: MDN CC0 flower clip (`https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4`)
+- Audio: samplelib.com sample MP3s (`https://download.samplelib.com/mp3/sample-Ns.mp3`)
+- Video: MDN CC0 flower clip (`https://mdn.github.io/shared-assets/videos/flower.mp4`)
 
 ## Run it
 
